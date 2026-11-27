@@ -112,9 +112,10 @@ var App = (function () {
     panel.appendChild(el('div', 'menu-title', opts.title || ''));
     var rows = [];
     var index = opts.index || 0;
+    var radios = opts.items.some(function (it) { return it.on !== undefined; });
     opts.items.forEach(function (it) {
-      var r = el('div', 'menu-item');
-      r.appendChild(el('i', 'dot' + (it.on ? ' on' : '')));
+      var r = el('div', 'menu-item' + (radios ? '' : ' plain'));
+      if (radios) r.appendChild(el('i', 'dot' + (it.on ? ' on' : '')));
       r.appendChild(el('span', '', it.label));
       if (it.hint) r.appendChild(el('em', '', it.hint));
       panel.appendChild(r);
