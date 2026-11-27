@@ -152,6 +152,23 @@ function parseCues(text) {
   return cues;
 }
 
+/* The theatre bumper (docs/admit-one-rules.md, "The theatre bumper", as the Roku, TCL and laptop apps do it):
+ * one random video from the server's hidden library named "Intros". No such library = no bumper. */
+var bumperLibrary;   // undefined = not looked yet; null = none on this server
+function pickBumper() {
+  var find = bumperLibrary !== undefined ? Promise.resolve(bumperLibrary) :
+    Api.get('/UserViews', { query: { includeHidden: true }, timeout: 5000 }).then(function (r) {
+      var lib = ((r && r.Items) || []).filter(function (v) { return String(v.Name || '').replace(/\s+/g, '').toLowerCase() === 'intros'; })[0];
+      bumperLibrary = lib ? lib.Id : null;
+      return bumperLibrary;
+    });
+  return find.then(function (libId) {
+    if (!libId) return null;
+    return Api.get('/Items', { query: { parentId: libId, recursive: true, includeItemTypes: 'Video,Movie', sortBy: 'Random', limit: 1, fields: 'MediaSources,MediaStreams,RunTimeTicks' }, timeout: 5000 })
+      .then(function (r) { return ((r && r.Items) || [])[0] || null; });
+  });
+}
+
 App.screens.player = function (params) {
   var HIDE_AFTER = 5000;
   var REPORT_EVERY = 10000;
@@ -665,15 +682,10 @@ App.screens.player = function (params) {
       // Settings > Bumper: one clip from the server's Intros first, for a film that starts from the beginning
       if (!start && !params.startTicks && !params.trailer && it.Type === 'Movie' && Settings.bumper()) {
         App.busy(true);
-        Api.get('/Items/' + it.Id + '/Intros', { timeout: 5000 }).then(function (r) {
+        pickBumper().then(function (clip) {
           App.busy(false);
           if (dead) return;
-          var clips = ((r && r.Items) || []).filter(function (c) { return c && c.Id && String(c.Name || '').toLowerCase() !== "rick roll'd"; });
-          if (clips.length) {
-            // the Intros plugin answers with its own error clip when it fails; that one is skipped above
-            film = it; bumper = true; item = clips[0];
-            setTitles();
-          }
+          if (clip) { film = it; bumper = true; item = clip; setTitles(); }
           begin(0);
         }, function () { App.busy(false); if (!dead) begin(0); });
         return;

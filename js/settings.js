@@ -69,7 +69,7 @@ var Settings = (function () {
   }
 
   /* ---- the theme, written the way the Roku's picker writes it ---- */
-  var THEME_CLIENT = 'emby';   // the key js/theme.js reads
+  var THEME_CLIENT = 'admitone';   // the record every Admit One app shares (Roku, laptop, phone)
   function saveTheme(id) {
     var main = Theme.presets()[id][0], accent = Theme.presets()[id][1];
     var path = '/DisplayPreferences/admitone';

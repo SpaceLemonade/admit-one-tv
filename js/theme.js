@@ -1,5 +1,5 @@
 /* Theme: one palette, held as CSS custom properties on <html>. Read from the server exactly as the
- * other Admit One apps do (DisplayPreferences "admitone", client "emby", CustomPrefs theme / themeMain /
+ * other Admit One apps do (DisplayPreferences "admitone", client "admitone", CustomPrefs theme / themeMain /
  * themeAccent). It is written only by the picker in Settings (js/settings.js), never anywhere else. The maths is Palette.from of the desktop and TV apps. */
 var Theme = (function () {
   var SAVED = 'admitone.theme';
@@ -137,7 +137,7 @@ var Theme = (function () {
     },
     /* read-only: GET the shared record, apply it, remember it. Failure keeps whatever is showing. */
     loadFromServer: function () {
-      return Api.get('/DisplayPreferences/admitone', { query: { client: 'emby' }, noRedirect: true }).then(function (json) {
+      return Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true }).then(function (json) {
         var p = ember();
         var prefs = json && json.CustomPrefs;
         if (prefs) {
