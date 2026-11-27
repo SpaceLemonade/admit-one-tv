@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>Admit One</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<!-- AVPlay draws the video into this object, behind the page (see js/player.js) -->
+<object id="av-player" type="application/avplayer"></object>
+<div id="app">
+  <div id="screens"></div>
+  <div id="overlays"></div>
+  <div id="spinner"><i></i></div>
+  <div id="toast"></div>
+</div>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<!-- plain scripts, loaded in this order; see the ARCHITECTURE note at the top of js/app.js -->
+<script src="js/api.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script src="js/signin.js"></script>
+<script src="js/home.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/player.js"></script>
+<script>App.start();</script>
+</body>
+</html>
