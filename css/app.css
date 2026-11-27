@@ -245,7 +245,7 @@ input { font-family: inherit; }
 /* ======== EXTRA: ticket stubs, user menu, settings (js/stubs.js, js/settings.js) ======== */
 .menu.wide { left: 530px; width: 860px; }
 .menu.dialog { left: 560px; top: 300px; width: 800px; }
-.menu-msg { font-size: 28px; line-height: 36px; color: var(--muted); margin: -4px 0 26px; }
+.menu-msg { white-space: pre-line; font-size: 28px; line-height: 36px; color: var(--muted); margin: -4px 0 26px; }
 
 .stubs .st-top { position: absolute; left: 96px; top: 60px; width: 1728px; height: 90px; white-space: nowrap; display: -webkit-flex; display: flex;
   -webkit-align-items: baseline; align-items: baseline; }
@@ -278,3 +278,72 @@ input { font-family: inherit; }
 .stub .dt { height: 34px; font-size: 24px; line-height: 34px; color: rgba(42,36,23,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stub .ser { position: absolute; left: 400px; top: 0; width: 128px; height: 224px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
   -webkit-justify-content: center; justify-content: center; text-align: center; font: 400 30px/34px Bebas, sans-serif; letter-spacing: 1px; }
+
+/* top bar: the gear sits right of the user icon, so both move a little left of the clock */
+.ico.gear { -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><circle cx='18' cy='18' r='9' fill='none' stroke='white' stroke-width='5'/><circle cx='18' cy='18' r='14' fill='none' stroke='white' stroke-width='6' stroke-dasharray='5.5 5.5'/></svg>"); }
+.bar .usr { left: 1516px; }
+.bar .gearbtn { position: absolute; left: 1604px; top: 55px; width: 80px; margin: 0; }
+.bar .gearbtn .ico { width: 30px; height: 30px; }
+
+/* the background: one picture under every screen. The pictures have see-through gradients over the
+   ground colour. Anything that used to fade into a flat ground colour fades with a mask instead, so
+   no hard edge is drawn over the picture. */
+#bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; background-size: 100% 100%; background-repeat: no-repeat; }
+body.bg-on #bg { display: block; }
+body.bg-on.playing #bg { display: none; }
+body.bg-on .bar { background: none; }
+body.bg-on .bar::before { content: ''; position: absolute; left: 0; top: 0; width: 1920px; height: 160px; background-color: var(--ground);
+  background-size: 1920px 1080px; background-position: 0 0; background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, rgba(0,0,0,0)); }
+body.bg-on .d-dim { background-color: var(--ground); background-size: 1920px 1080px; background-position: 0 0; background-repeat: no-repeat; }
+body.bg-on .hero-fade-l, body.bg-on .hero-fade-b, body.bg-on .d-fade-l, body.bg-on .d-fade-b { display: none; }
+body.bg-on .hero-art { -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,0), #000 700px); }
+body.bg-on .hero-art img { -webkit-mask-image: linear-gradient(to bottom, #000 340px, rgba(0,0,0,0) 620px); }
+body.bg-on .d-art { -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,0) 120px, #000 1500px); }
+body.bg-on .d-art img { -webkit-mask-image: linear-gradient(to bottom, #000 480px, rgba(0,0,0,0) 960px); }
+body.bg-on .marq .fill { background: transparent; }
+
+/* subtitles: size and box (Settings; js/player.js calls Settings.styleSubs) */
+.subs.sz-small span { font-size: 36px; }
+.subs.sz-large span { font-size: 58px; }
+.subs.nobox span { background: none; text-shadow: 0 0 6px #000, 0 2px 5px #000, 2px 2px 4px #000, -2px 2px 4px #000; }
+
+/* settings */
+.settings .se-dim { position: absolute; left: 0; top: 0; width: 1200px; height: 1080px; background: rgba(0,0,0,.6); }
+.settings .se-panel { position: absolute; left: 1200px; top: 0; width: 720px; height: 1080px; background: var(--raised); }
+.settings .se-head { position: absolute; left: 0; top: 0; width: 720px; height: 183px; background: var(--ground); }
+.settings .se-title { position: absolute; left: 48px; top: 88px; width: 640px; height: 60px; line-height: 60px; font-size: 41px; font-weight: 700; color: var(--white);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings .se-clip { position: absolute; left: 0; top: 230px; width: 720px; height: 850px; overflow: hidden; }
+.settings .se-list { position: absolute; left: 0; top: 0; width: 720px; height: 1px; transition: transform .2s ease-out; }
+.settings .se-row { position: absolute; left: 0; top: 0; width: 720px; }
+.settings .se-row.f { background: var(--line); }
+.settings .se-t { position: absolute; left: 48px; top: 27px; width: 560px; font-size: 30px; line-height: 40px; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings .se-row.one .se-t { top: 0; height: 100%; line-height: 95px; }
+.settings .se-row.k-option .se-t { left: 144px; width: 520px; }
+.settings .se-row.k-about .se-t { top: 0; line-height: 90px; font-size: 28px; color: var(--accent); }
+.settings .se-s { position: absolute; left: 48px; top: 69px; width: 560px; font-size: 25px; line-height: 31px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings .se-row.k-bool .se-t, .settings .se-row.k-bool .se-s { width: 480px; }
+.settings .se-row.k-bool .se-s { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.settings .se-box { position: absolute; left: 570px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 6px; border: 3px solid var(--muted); }
+.settings .se-box.on { background: var(--accent); border-color: var(--accent); }
+.settings .se-box.on::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; background: var(--on-accent);
+  -webkit-mask-image: url(../images/icons/36px/check.png); -webkit-mask-size: 100% 100%; }
+.settings .se-radio { position: absolute; left: 60px; top: 50%; margin-top: -20px; width: 40px; height: 40px; border-radius: 20px; border: 4px solid var(--white); }
+.settings .se-radio.on::after { content: ''; position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; border-radius: 10px; background: var(--accent); }
+.settings .se-chev { position: absolute; left: 628px; top: 50%; margin-top: -10px; width: 16px; height: 16px; border-top: 4px solid var(--muted); border-right: 4px solid var(--muted);
+  -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.settings .subs { left: 60px; width: 1080px; bottom: 150px; }
+.settings .se-theme { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground); }
+.se-theme .th-h { position: absolute; left: 96px; top: 52px; height: 110px; font: 400 100px/110px Bebas, sans-serif; letter-spacing: 3px; color: var(--white); text-transform: uppercase; }
+.se-theme .th-note { position: absolute; left: 96px; top: 156px; width: 1700px; font-size: 33px; color: var(--muted); }
+.se-theme .th-msg { position: absolute; left: 96px; top: 700px; width: 1700px; font-size: 30px; color: var(--muted); }
+.se-theme .th-tile { position: absolute; width: 300px; height: 190px; border-radius: 16px; border: 2px solid transparent; }
+.se-theme .th-tile .sq { position: absolute; top: 18px; width: 40px; height: 58px; border-radius: 6px; }
+.se-theme .th-tile b { position: absolute; left: 20px; top: 128px; height: 50px; line-height: 50px; font-size: 30px; font-weight: 700; }
+.se-theme .th-tile .pill { position: absolute; left: 214px; top: 141px; width: 64px; height: 22px; border-radius: 11px; }
+.se-theme .th-tile .tick { display: none; position: absolute; left: 242px; top: 22px; width: 40px; height: 40px; border-radius: 20px; }
+.se-theme .th-tile .tick::after { content: ''; position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; background: currentColor;
+  -webkit-mask-image: url(../images/icons/36px/check.png); -webkit-mask-size: 100% 100%; }
+.se-theme .th-tile .ring { display: none; position: absolute; left: -8px; top: -8px; width: 312px; height: 202px; border-radius: 22px; border: 5px solid var(--white); }
+.se-theme .th-tile.f .ring { display: block; }
