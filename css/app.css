@@ -110,3 +110,68 @@ input { font-family: inherit; }
   color: var(--on-accent); text-align: center; line-height: 60px; font-weight: 700; font-size: 30px; overflow: hidden; }
 .signin .user .av img { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 .signin .user.f { background: var(--white); color: var(--ground-deep); }
+
+/* ---- home: bar, hero, rows ---- */
+.home .page { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transition: transform .38s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.bar { position: absolute; left: 0; top: 0; width: 1920px; height: 160px; z-index: 5;
+  background: linear-gradient(to bottom, var(--ground) 55%, rgba(0,0,0,0)); }
+.bar .logo { position: absolute; left: 96px; top: 52px; }
+.bar .pills { position: absolute; left: 430px; top: 55px; width: 1070px; height: 80px; text-align: center; white-space: nowrap; font-size: 0; }
+.bar .btn { height: 80px; line-height: 74px; font-size: 28px; padding: 0 30px; margin: 0 8px; background: transparent; color: var(--text); }
+.bar .btn.cur { background: var(--raised); color: var(--white); }
+.bar .btn.round { width: 88px; padding: 0; }
+.bar .btn.f { background: var(--raised); color: var(--white); box-shadow: 0 0 0 5px var(--white); }
+.bar .btn .ico { margin: -4px 0 0 0; }
+.bar .usr { position: absolute; left: 1570px; top: 55px; width: 80px; margin: 0; }
+.bar .usr .ico { width: 30px; height: 30px; }
+.bar .clock { position: absolute; right: 99px; top: 55px; height: 80px; line-height: 80px; font-size: 42px; color: var(--text); }
+
+.hero { position: absolute; left: 0; top: 0; width: 1920px; height: 566px; }
+.hero-art { position: absolute; left: 520px; top: 0; width: 1400px; height: 620px; background: transparent; }
+.hero-art img { position: absolute; left: 0; top: 0; width: 1400px; height: 620px; object-fit: cover; opacity: 0; transition: opacity .6s; }
+.hero-art img.ld { opacity: .9; }
+.hero-fade-l { position: absolute; left: 520px; top: 0; width: 700px; height: 620px; background: linear-gradient(to right, var(--ground), rgba(0,0,0,0)); }
+.hero-fade-b { position: absolute; left: 520px; top: 340px; width: 1400px; height: 282px; background: linear-gradient(to bottom, rgba(0,0,0,0), var(--ground)); }
+.hero .eyebrow { position: absolute; left: 96px; top: 172px; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--accent); }
+.hero .h-title { position: absolute; left: 96px; top: 206px; width: 1100px; height: 112px; font: 400 96px/112px Bebas, sans-serif; letter-spacing: 2px;
+  color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero .h-meta { position: absolute; left: 96px; top: 322px; width: 1000px; font-size: 26px; color: var(--muted); }
+.hero .h-ov { position: absolute; left: 96px; top: 368px; width: 840px; font-size: 28px; line-height: 36px; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hero .h-btns { position: absolute; left: 96px; top: 456px; white-space: nowrap; }
+.hero .btn { height: 74px; line-height: 68px; }
+
+.row { position: absolute; left: 0; top: 0; width: 1920px; }
+.row-title { position: absolute; left: 96px; top: 0; height: 58px; line-height: 50px; font-size: 32px; font-weight: 700; color: var(--text);
+  opacity: .72; white-space: nowrap; }
+.row.rf .row-title { opacity: 1; color: var(--white); }
+.row-view { position: absolute; left: 0; top: 58px; width: 1920px; overflow: hidden; }
+.k-wide .row-view, .k-episode .row-view { height: 356px; }
+.k-poster .row-view, .k-season .row-view, .k-person .row-view { height: 390px; }
+.row-strip { position: absolute; left: 96px; top: 0; width: 1px; height: 1px; transition: transform .24s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.card { position: absolute; left: 0; top: 24px; }
+.k-wide .card, .k-episode .card { width: 390px; height: 220px; }
+.k-poster .card, .k-season .card, .k-person .card { width: 169px; height: 254px; }
+.card .art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 8px; background: var(--raised);
+  transition: transform .16s ease-out; }
+.card .art img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; opacity: 0; transition: opacity .25s; }
+.card .art img.ld { opacity: 1; }
+.card .ring { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 5px var(--white); opacity: 0; }
+.row.rf .card.f { z-index: 2; }
+.row.rf .card.f .art { transform: scale(1.15); }
+.row.rf .card.f .ring { opacity: 1; }
+.card .ph { display: none; position: absolute; left: 14px; right: 14px; top: 50%; -webkit-transform: translateY(-50%); text-align: center;
+  font-size: 24px; line-height: 28px; color: var(--muted); max-height: 112px; overflow: hidden; }
+.card.noimg .ph { display: block; }
+.card.skel .art { opacity: .45; }
+.card .prog { display: none; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.6); }
+.card .prog i { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.card .tick { display: none; position: absolute; right: 7px; top: 7px; width: 40px; height: 40px; border-radius: 20px; background: var(--accent); }
+.card .tick::after { content: ''; position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; background: var(--on-accent);
+  -webkit-mask-image: url(../images/icons/36px/check.png); -webkit-mask-size: 100% 100%; }
+.card .cap { position: absolute; top: 100%; margin-top: 34px; opacity: 0; transition: opacity .12s; }
+.k-wide .cap, .k-episode .cap { left: -29px; width: 448px; }
+.k-poster .cap, .k-season .cap, .k-person .cap { left: -13px; width: 195px; }
+.cap b { display: block; font-size: 30px; font-weight: 500; line-height: 38px; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap span { display: block; font-size: 25px; line-height: 32px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.rf .card.f .cap { opacity: 1; }
