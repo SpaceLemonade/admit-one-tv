@@ -319,12 +319,7 @@ App.screens.home = function () {
     App.push('detail', { id: item.Id, type: type });
   }
 
-  function userMenu() {
-    App.menu({
-      title: Api.state.userName || 'Account',
-      items: [{ label: 'Sign out', run: function () { App.signOut(); } }, { label: 'Cancel' }]
-    });
-  }
+  function userMenu() { UserMenu.open(); }
 
   function barAct(b) {
     if (b.act === 'user') userMenu();
