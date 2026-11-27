@@ -11,8 +11,8 @@ App.screens.home = function () {
   var LIST_FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks';
   var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb' };
   var BAR = [
-    { label: 'Home', act: 'home' }, { label: 'Collections', act: 'soon' }, { label: 'Movies', act: 'soon' },
-    { label: 'Shows', act: 'soon' }, { label: 'Search', act: 'soon' },
+    { label: 'Home', act: 'home' }, { label: 'Collections', act: 'collections' }, { label: 'Movies', act: 'movies' },
+    { label: 'Shows', act: 'shows' }, { label: 'Search', act: 'search' },
     { icon: 'shuffle', act: 'soon', round: true }
   ];
 
@@ -27,10 +27,10 @@ App.screens.home = function () {
   var hero = null;          // { item, el parts }
   var focus = { zone: 'row', bar: 0, hero: 0, rec: null };
   var scrollY = 0;
-  var clockTimer = null, clockEl = null;
+  var clockTimer = null;
   var pumping = 0, queue = [];
   var dead = false, ready = false;
-  var barBtns = [], userBtn = null;
+  var barBtns = [];
 
   /* ---- data ---- */
   function listQuery(extra) {
@@ -268,31 +268,9 @@ App.screens.home = function () {
 
   /* ---- top bar ---- */
   function buildBar() {
-    var logo = el('div', 'logo');
-    logo.appendChild(UI.marquee());
-    bar.appendChild(logo);
-    var pills = el('div', 'pills');
-    BAR.forEach(function (b, i) {
-      var btn = UI.button({ text: b.label, icon: b.icon, round: b.round });
-      if (i === 0) btn.classList.add('cur');
-      pills.appendChild(btn);
-      barBtns.push({ el: btn, act: b.act, label: b.label });
-    });
-    bar.appendChild(pills);
-    userBtn = UI.button({ icon: 'user', round: true });
-    userBtn.classList.add('usr');
-    bar.appendChild(userBtn);
-    barBtns.push({ el: userBtn, act: 'user' });
-    clockEl = el('div', 'clock');
-    bar.appendChild(clockEl);
-    tick();
-    clockTimer = setInterval(tick, 20000);
-  }
-
-  function tick() {
-    var d = new Date();
-    var h = d.getHours() % 12 || 12, m = d.getMinutes();
-    clockEl.textContent = h + ':' + (m < 10 ? '0' : '') + m;
+    var made = TopBar.create(bar, 'home', BAR);   // js/topbar.js
+    barBtns = made.btns;
+    clockTimer = made.timer;
   }
 
   /* ---- focus ---- */
@@ -328,8 +306,8 @@ App.screens.home = function () {
 
   function barAct(b) {
     if (b.act === 'user') userMenu();
-    else if (b.act === 'soon') App.toast('Coming soon', 1800);
     else if (b.act === 'home') { focus.zone = heroShown() ? 'hero' : 'row'; if (focus.zone === 'row') focus.rec = vis()[0] || null; paintFocus(); }
+    else if (!TopBar.go(b.act, 'home')) App.toast('Coming soon', 1800);
   }
 
   me.onKey = function (code) {
