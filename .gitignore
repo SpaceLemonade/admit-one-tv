@@ -1,0 +1,4 @@
+test-app/*.wgt
+*.wgt
+.buildResult
+.manifest.tmp
