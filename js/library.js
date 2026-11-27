@@ -7,7 +7,7 @@
 /* ---- the grid ---- */
 var PG = { COLS: 7, CELL_W: 254, CELL_H: 373, LEFT: 96, TOP: 16, CARD_W: 230, CARD_H: 345, VIEW_H: 806, PIVOT: 252, BOTTOM: 64 };
 
-/* opts.info(item) -> { title, img, played, pct } */
+/* opts.info(item) -> { title, img, alt (optional second picture), played, pct } */
 function PosterGrid(opts) {
   this.info = opts.info;
   this.items = [];
@@ -65,6 +65,12 @@ PosterGrid.prototype.fill = function (c, i) {
   c._prog.style.display = info.pct > 0 ? 'block' : 'none';
   if (info.pct > 0) c._bar.style.width = Math.min(100, Math.round(info.pct)) + '%';
   c._img.className = '';
+  // a second picture to try when the first will not load (a collection's own poster, then its first film's)
+  c._img.onerror = function () {
+    if (info.alt && c._img.getAttribute('src') !== info.alt) { c._img.src = info.alt; return; }
+    c._img.className = '';
+    c.classList.add('noimg');
+  };
   if (info.img) {
     if (c._img.getAttribute('src') !== info.img) c._img.src = info.img;
     else c._img.className = 'ld';
