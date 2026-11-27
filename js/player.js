@@ -152,6 +152,23 @@ function parseCues(text) {
   return cues;
 }
 
+/* The theatre bumper (docs/admit-one-rules.md, "The theatre bumper", as the Roku, TCL and laptop apps do it):
+ * one random video from the server's hidden library named "Intros". No such library = no bumper. */
+var bumperLibrary;   // undefined = not looked yet; null = none on this server
+function pickBumper() {
+  var find = bumperLibrary !== undefined ? Promise.resolve(bumperLibrary) :
+    Api.get('/UserViews', { query: { includeHidden: true }, timeout: 5000 }).then(function (r) {
+      var lib = ((r && r.Items) || []).filter(function (v) { return String(v.Name || '').replace(/\s+/g, '').toLowerCase() === 'intros'; })[0];
+      bumperLibrary = lib ? lib.Id : null;
+      return bumperLibrary;
+    });
+  return find.then(function (libId) {
+    if (!libId) return null;
+    return Api.get('/Items', { query: { parentId: libId, recursive: true, includeItemTypes: 'Video,Movie', sortBy: 'Random', limit: 1, fields: 'MediaSources,MediaStreams,RunTimeTicks' }, timeout: 5000 })
+      .then(function (r) { return ((r && r.Items) || [])[0] || null; });
+  });
+}
+
 App.screens.player = function (params) {
   var HIDE_AFTER = 5000;
   var REPORT_EVERY = 10000;
@@ -165,6 +182,7 @@ App.screens.player = function (params) {
   var subsText = el('span');
   subsEl.appendChild(subsText);
   subsEl.style.display = 'none';
+  Settings.styleSubs(subsEl);   // Settings: subtitle size and background box
   var buffering = el('div', 'p-buffer');
   buffering.appendChild(el('i'));
   var pauseMark = el('div', 'p-pause');
@@ -220,6 +238,7 @@ App.screens.player = function (params) {
   var nextItem = null, nextTimer = null, nextLeft = 0, nextFocus = 0;
   var gen = 0;
   var subTouched = false;
+  var film = null, bumper = false;   // Settings > Bumper: a clip plays first; `film` waits for it
 
   /* ---- reporting to Jellyfin ---- */
   function body() {
@@ -231,7 +250,7 @@ App.screens.player = function (params) {
     };
   }
   function report(kind) {
-    if (!item || !src || params.trailer) return;
+    if (!item || !src || params.trailer || bumper) return;
     var path = kind === 'start' ? '/Sessions/Playing' : kind === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
     Api.post(path, { body: body(), noRedirect: true }).catch(function () { /* a missed report is not worth interrupting a film for */ });
     lastReport = Date.now();
@@ -360,6 +379,7 @@ App.screens.player = function (params) {
 
   function fail(text) {
     if (dead) return;
+    if (bumper) { startFilm(); return; }   // a bumper that will not play is skipped
     App.busy(false);
     msg.textContent = text;
     msg.classList.add('on');
@@ -433,6 +453,7 @@ App.screens.player = function (params) {
 
   function onError() {
     if (dead || ended) return;
+    if (bumper) { startFilm(); return; }
     if (!forcedTranscode && playMethod !== 'Transcode') { retryAsTranscode(positionMs); return; }
     fail('Playback stopped because of an error.');
   }
@@ -495,6 +516,7 @@ App.screens.player = function (params) {
   /* ---- the end of a film or an episode ---- */
   function onEnded() {
     if (dead || ended) return;
+    if (bumper) { startFilm(); return; }
     ended = true;
     positionMs = durationMs || positionMs;
     clearInterval(tickTimer);
@@ -545,8 +567,21 @@ App.screens.player = function (params) {
     item = ep; src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
     subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0;
     setTitles();
-    begin(ep.UserData && ep.UserData.PlaybackPositionTicks ? ep.UserData.PlaybackPositionTicks / 10000 : 0);
+    begin(backedUp(ep.UserData && ep.UserData.PlaybackPositionTicks ? ep.UserData.PlaybackPositionTicks / 10000 : 0));
   }
+
+  /* the bumper is over: start the film from the beginning, as a fresh run */
+  function startFilm() {
+    bumper = false;
+    item = film; film = null;
+    src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
+    subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0;
+    setTitles();
+    begin(0);
+  }
+
+  /* Settings > Resume pre-roll: back up a few seconds when picking a film up again */
+  function backedUp(ms) { return ms > 0 ? Math.max(0, ms - Settings.preroll() * 1000) : 0; }
 
   function sendStop() {
     if (stoppedSent || !started) return;
@@ -643,6 +678,18 @@ App.screens.player = function (params) {
       var start = params.startTicks ? params.startTicks / 10000 : 0;
       // a film that was nearly finished starts again from the top
       if (it.RunTimeTicks && params.startTicks > it.RunTimeTicks * 0.95) start = 0;
+      start = backedUp(start);
+      // Settings > Bumper: one clip from the server's Intros first, for a film that starts from the beginning
+      if (!start && !params.startTicks && !params.trailer && it.Type === 'Movie' && Settings.bumper()) {
+        App.busy(true);
+        pickBumper().then(function (clip) {
+          App.busy(false);
+          if (dead) return;
+          if (clip) { film = it; bumper = true; item = clip; setTitles(); }
+          begin(0);
+        }, function () { App.busy(false); if (!dead) begin(0); });
+        return;
+      }
       begin(start);
     }, function (err) { fail(Api.friendly(err)); });
   };

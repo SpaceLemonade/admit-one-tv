@@ -72,6 +72,7 @@ App.screens.home = function () {
     var q = { sortBy: 'Random', limit: 2000, enableUserData: false, enableImages: false, enableTotalRecordCount: false, fields: '' };
     if (this.g.collection) q.parentId = this.g.id;
     else { q.genres = this.g.name; q.recursive = true; q.includeItemTypes = 'Movie,Series'; }
+    if (Settings.hideWatched()) q.isPlayed = false;
     return q;
   };
   GenrePager.prototype.page = function () {
@@ -297,15 +298,11 @@ App.screens.home = function () {
     App.push('detail', { id: item.Id, type: type });
   }
 
-  function userMenu() {
-    App.menu({
-      title: Api.state.userName || 'Account',
-      items: [{ label: 'Sign out', run: function () { App.signOut(); } }, { label: 'Cancel' }]
-    });
-  }
+  function userMenu() { UserMenu.open(); }
 
   function barAct(b) {
     if (b.act === 'user') userMenu();
+    else if (b.act === 'settings') App.push('settings');
     else if (b.act === 'home') { focus.zone = heroShown() ? 'hero' : 'row'; if (focus.zone === 'row') focus.rec = vis()[0] || null; paintFocus(); }
     else if (!TopBar.go(b.act, 'home')) App.toast('Coming soon', 1800);
   }
@@ -387,7 +384,9 @@ App.screens.home = function () {
       resume: function () { return Api.items(listQuery({ limit: 30, mediaTypes: 'Video' }), '/UserItems/Resume').then(itemsOf); },
       nextup: function () { return Api.items(listQuery({ limit: 30 }), '/Shows/NextUp').then(itemsOf); },
       mylist: function () {
-        return Api.items(listQuery({ recursive: true, includeItemTypes: 'Movie,Series', isFavorite: true, sortBy: 'SortName', sortOrder: 'Ascending', limit: 60 })).then(itemsOf);
+        var q = { recursive: true, includeItemTypes: 'Movie,Series', isFavorite: true, sortBy: 'SortName', sortOrder: 'Ascending', limit: 60 };
+        if (Settings.hideWatched()) q.isPlayed = false;
+        return Api.items(listQuery(q)).then(itemsOf);
       }
     };
     var rows = Promise.all([ok(views), ok(loaders.resume()), ok(loaders.nextup()), ok(loaders.mylist()), ok(views.then(loadGenres))]).then(function (all) {

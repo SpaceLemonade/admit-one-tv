@@ -33,6 +33,10 @@ var TopBar = (function () {
     userBtn.classList.add('usr');
     barEl.appendChild(userBtn);
     btns.push({ el: userBtn, act: 'user' });
+    var gearBtn = UI.button({ icon: 'gear', round: true });
+    gearBtn.classList.add('gearbtn');
+    barEl.appendChild(gearBtn);
+    btns.push({ el: gearBtn, act: 'settings' });
     var clock = el('div', 'clock');
     barEl.appendChild(clock);
     function tick() {
@@ -45,6 +49,8 @@ var TopBar = (function () {
   }
 
   function userMenu() {
+    // the full menu (Ticket stubs, Change user, Change server, Sign out) lives in js/stubs.js
+    if (typeof UserMenu !== 'undefined') { UserMenu.open(); return; }
     App.menu({
       title: Api.state.userName || 'Account',
       items: [{ label: 'Sign out', run: function () { App.signOut(); } }, { label: 'Cancel' }]
@@ -54,6 +60,7 @@ var TopBar = (function () {
   /* a pill was chosen on a page: `from` is that page's own act. true when handled. */
   function go(act, from) {
     if (act === 'user') { userMenu(); return true; }
+    if (act === 'settings') { App.push('settings'); return true; }
     if (act === from) return true;
     var r = routes[act];
     if (act !== 'home' && !r) return false;

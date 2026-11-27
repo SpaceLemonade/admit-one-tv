@@ -1,6 +1,6 @@
 /* Theme: one palette, held as CSS custom properties on <html>. Read from the server exactly as the
- * other Admit One apps do (DisplayPreferences "admitone", client "emby", CustomPrefs theme / themeMain /
- * themeAccent) and never written back. The maths is Palette.from of the desktop and TV apps. */
+ * other Admit One apps do (DisplayPreferences "admitone", client "admitone", CustomPrefs theme / themeMain /
+ * themeAccent). It is written only by the picker in Settings (js/settings.js), never anywhere else. The maths is Palette.from of the desktop and TV apps. */
 var Theme = (function () {
   var SAVED = 'admitone.theme';
 
@@ -101,6 +101,9 @@ var Theme = (function () {
     s.setProperty('--muted', p.muted);
   }
 
+  var cur = ember();       // the palette on screen
+  var curId = 'ember';     // the preset it came from ('custom' for a hand-made one)
+
   function pref(prefs, name) {
     var want = name.toLowerCase();
     for (var k in prefs) if (prefs.hasOwnProperty(k) && k.toLowerCase() === want) return prefs[k];
@@ -109,6 +112,19 @@ var Theme = (function () {
 
   return {
     ember: ember,
+    /* for the Settings picker (the writing itself lives in js/settings.js) */
+    presets: function () { return PRESETS; },
+    paletteFor: paletteFrom,
+    palette: function () { return cur; },
+    currentId: function () { return curId; },
+    /* show a preset at once and remember it on this TV */
+    use: function (id) {
+      if (!PRESETS[id]) return;
+      cur = paletteFrom(PRESETS[id][0], PRESETS[id][1]);
+      curId = id;
+      apply(cur);
+      Api.lsSet(SAVED, JSON.stringify(cur));
+    },
     /* the last theme this TV wore, so the sign-in screens and the first paint match */
     loadSaved: function () {
       var p = ember();
@@ -116,11 +132,12 @@ var Theme = (function () {
         var saved = JSON.parse(Api.lsGet(SAVED));
         if (saved) for (var k in p) if (isHex(saved[k])) p[k] = saved[k];
       } catch (e) { /* none saved: Ember */ }
+      cur = p;
       apply(p);
     },
     /* read-only: GET the shared record, apply it, remember it. Failure keeps whatever is showing. */
     loadFromServer: function () {
-      return Api.get('/DisplayPreferences/admitone', { query: { client: 'emby' }, noRedirect: true }).then(function (json) {
+      return Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true }).then(function (json) {
         var p = ember();
         var prefs = json && json.CustomPrefs;
         if (prefs) {
@@ -132,6 +149,8 @@ var Theme = (function () {
             p = paletteFrom(PRESETS[id][0], PRESETS[id][1]);
           }
         }
+        curId = PRESETS[id] ? id : (id === 'custom' ? 'custom' : 'ember');
+        cur = p;
         apply(p);
         Api.lsSet(SAVED, JSON.stringify(p));
       }).catch(function () { /* keep the current look */ });
