@@ -241,3 +241,108 @@ input { font-family: inherit; }
 .nx-count { font-size: 26px; color: var(--muted); margin-top: 2px; }
 .nx-btns { margin-top: 16px; white-space: nowrap; }
 .nx-btns .btn { height: 64px; line-height: 58px; font-size: 28px; padding: 0 28px; }
+
+/* ==== Roulette: Spin, Double feature, Channels (js/roulette.js, js/evening.js, js/channels.js) ==== */
+.roul .r-modes { position: absolute; left: 96px; top: 198px; white-space: nowrap; font-size: 0; }
+.roul .r-filters { position: absolute; right: 78px; top: 198px; white-space: nowrap; font-size: 0; }
+.btn.rp { height: 80px; line-height: 74px; padding: 0 32px; font-size: 29px; font-weight: 400; margin-right: 18px; color: var(--text); }
+.btn.rp.cur { background: var(--line); color: var(--white); }
+.btn.rp.f, .btn.rb.f { background: var(--white); color: var(--ground-deep); }
+.btn.rb { height: 80px; line-height: 74px; padding: 0 32px; font-size: 30px; font-weight: 500; margin-right: 21px; }
+.r-band { position: absolute; left: 0; top: 286px; width: 1920px; height: 356px; background: rgba(255,255,255,.045); }
+.r-clip { position: absolute; left: 0; top: 290px; width: 1920px; height: 350px; overflow: hidden; }
+.r-strip { position: absolute; left: 0; top: 18px; width: 1px; height: 312px; will-change: transform; }
+.r-slot { position: absolute; left: 0; top: 0; width: 208px; height: 312px; border-radius: 6px; background: var(--raised); overflow: hidden; }
+.r-slot img { display: block; width: 208px; height: 312px; object-fit: cover; }
+.r-fade { position: absolute; top: 286px; width: 422px; height: 356px;
+  background: linear-gradient(rgba(255,255,255,.045), rgba(255,255,255,.045)), var(--ground); }
+.r-fade.l { left: 0; -webkit-mask-image: linear-gradient(to right, #000, rgba(0,0,0,0)); }
+.r-fade.r { right: 0; -webkit-mask-image: linear-gradient(to left, #000, rgba(0,0,0,0)); }
+.r-ring { position: absolute; left: 844px; top: 296px; width: 232px; height: 336px; border: 6px solid var(--accent); border-radius: 12px; }
+.r-ring.done { border-color: var(--white); }
+.r-msg { position: absolute; left: 0; top: 780px; width: 1920px; height: 100px; line-height: 100px; text-align: center;
+  font: 400 70px/100px Bebas, sans-serif; letter-spacing: 2px; color: var(--accent); }
+.r-hint { position: absolute; left: 0; top: 880px; width: 1920px; height: 56px; line-height: 56px; text-align: center; font-size: 33px; color: var(--muted); }
+.r-retry { position: absolute; left: 0; top: 950px; width: 1920px; text-align: center; white-space: nowrap; font-size: 0; }
+.r-retry .btn, .r-pbtns .btn, .r-ibtns .btn { margin: 0 12px; }
+.r-title { position: absolute; left: 140px; top: 702px; width: 880px; height: 96px; font: 400 76px/96px Bebas, sans-serif; letter-spacing: 1px;
+  color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-meta { position: absolute; left: 140px; top: 792px; height: 40px; line-height: 40px; font-size: 26px; color: var(--muted); white-space: pre; }
+.r-ov { position: absolute; left: 140px; top: 840px; width: 860px; font-size: 25px; line-height: 34px; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.r-btns { position: absolute; left: 140px; top: 967px; white-space: nowrap; font-size: 0; }
+.r-tbox { position: absolute; left: 1044px; top: 670px; width: 736px; height: 410px; border: 2px solid var(--line); border-radius: 10px;
+  background: #000; overflow: hidden; }
+.r-notr { position: absolute; left: 0; top: 0; width: 732px; height: 406px; line-height: 406px; text-align: center;
+  font: 400 41px/406px Bebas, sans-serif; letter-spacing: 1px; color: var(--muted); }
+.r-tvid { position: absolute; left: 0; top: 0; width: 732px; height: 406px; object-fit: cover; background: #000; }
+/* the pair */
+.r-facts { position: absolute; top: 658px; width: 380px; }
+.r-facts.a { left: 378px; text-align: right; }
+.r-facts.b { left: 1160px; text-align: left; }
+.r-facts .fl { font: 400 28px/30px Bebas, sans-serif; letter-spacing: 1px; color: var(--accent); }
+.r-facts .ft { font: 400 44px/44px Bebas, sans-serif; letter-spacing: 1px; color: var(--white); margin-top: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.r-facts .fm { font-size: 25px; line-height: 32px; color: var(--muted); }
+.r-pp { position: absolute; top: 658px; width: 144px; height: 216px; object-fit: cover; border-radius: 4px; }
+.r-pp.a { left: 780px; }
+.r-pp.b { left: 996px; }
+.r-pp.frame { background: var(--raised); }
+.r-plus { position: absolute; left: 924px; top: 712px; width: 72px; height: 100px; line-height: 100px; text-align: center;
+  font: 400 44px/100px Bebas, sans-serif; color: var(--white); opacity: .6; }
+.r-reason { position: absolute; left: 0; top: 888px; width: 1920px; height: 52px; text-align: center; font: 400 44px/52px Bebas, sans-serif;
+  letter-spacing: 1px; color: var(--white); white-space: nowrap; }
+.r-reason.spin { color: var(--accent); }
+.r-plen { position: absolute; left: 0; top: 940px; width: 1920px; height: 34px; line-height: 34px; text-align: center; font-size: 27px; color: var(--muted); }
+.r-pbtns { position: absolute; left: 0; top: 989px; width: 1920px; text-align: center; white-space: nowrap; font-size: 0; }
+/* the genre picker */
+.r-gmenu { position: absolute; left: 1368px; top: 288px; width: 456px; border-radius: 24px; background: var(--raised); z-index: 10;
+  box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+.r-gclip { position: absolute; left: 8px; top: 4px; width: 440px; overflow: hidden; }
+.r-glist { position: absolute; left: 0; top: 0; width: 440px; transition: transform .18s ease-out; }
+.r-gi { position: absolute; left: 0; top: 0; width: 440px; height: 80px; line-height: 80px; padding: 0 32px; border-radius: 40px;
+  font-size: 30px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-gi.f { background: var(--white); color: var(--ground-deep); }
+/* the evening: the lobby clip, the intermission */
+.r-prog { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; z-index: 20; background: var(--ground); }
+.r-prog.on { display: block; }
+.r-prog.dark { background: #000; }
+.r-lobby { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; object-fit: contain; }
+.r-it { position: absolute; left: 0; top: 90px; width: 1920px; height: 130px; text-align: center; font: 400 110px/130px Bebas, sans-serif;
+  letter-spacing: 4px; color: var(--white); }
+.r-ipp { position: absolute; top: 250px; width: 240px; height: 360px; object-fit: cover; border-radius: 6px; background: var(--raised); }
+.r-ipp.a { left: 688px; }
+.r-ipp.b { left: 992px; }
+.r-icoming { position: absolute; left: 0; top: 640px; width: 1920px; height: 64px; text-align: center; font: 400 48px/64px Bebas, sans-serif;
+  letter-spacing: 2px; color: var(--accent); white-space: nowrap; }
+.r-icount { position: absolute; left: 0; top: 710px; width: 1920px; height: 150px; text-align: center; font: 400 130px/150px Bebas, sans-serif;
+  letter-spacing: 3px; color: var(--white); }
+.r-ibtns { position: absolute; left: 0; top: 890px; width: 1920px; text-align: center; white-space: nowrap; font-size: 0; }
+.r-ibtns .btn { height: 80px; line-height: 74px; font-weight: 500; }
+/* Channels */
+.r-ch, .ch { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.r-ch { pointer-events: none; }
+.ch-hint { position: absolute; left: 96px; top: 286px; width: 1728px; height: 44px; line-height: 44px; font-size: 30px; color: var(--text); opacity: .85; }
+.ch-last { position: absolute; left: 96px; top: 348px; height: 64px; white-space: nowrap; font-size: 0; }
+.ch-lt { display: inline-block; vertical-align: top; line-height: 64px; font-size: 30px; color: var(--white); margin-right: 32px;
+  max-width: 1300px; overflow: hidden; text-overflow: ellipsis; }
+.btn.ch-carry { height: 64px; line-height: 58px; font-size: 28px; padding: 0 28px; }
+.ch-view { position: absolute; left: 0; top: 340px; width: 1920px; height: 740px; overflow: hidden; }
+.ch-view.low { top: 436px; height: 644px; }
+.ch-grid { position: absolute; left: 0; top: 0; width: 1px; height: 1px; transition: transform .3s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.ch-tile { position: absolute; left: 0; top: 21px; width: 280px; }
+.ch-art { position: relative; width: 280px; height: 420px; border-radius: 8px; background: var(--raised); overflow: hidden;
+  transition: transform .16s ease-out; }
+.ch-art img { position: absolute; width: 140px; height: 210px; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.ch-art img.ld { opacity: 1; }
+.ch-art img:nth-child(1) { left: 0; top: 0; }
+.ch-art img:nth-child(2) { left: 140px; top: 0; }
+.ch-art img:nth-child(3) { left: 0; top: 210px; }
+.ch-art img:nth-child(4) { left: 140px; top: 210px; }
+.ch-tile.f .ch-art { transform: scale(1.06); box-shadow: 0 0 0 6px var(--white); }
+.ch-name { margin-top: 24px; height: 40px; line-height: 40px; text-align: center; font-size: 32px; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-kind { height: 34px; line-height: 34px; text-align: center; font-size: 27px; color: var(--muted); }
+.ch-msg { position: absolute; left: 0; top: 560px; width: 1920px; height: 60px; line-height: 60px; text-align: center; font-size: 30px; color: var(--text); opacity: .7; }
+/* the player's Previous / Skip on a channel */
+.ctl-chan { position: absolute; right: 96px; top: 64px; white-space: nowrap; font-size: 0; }
+.ctl-chan .btn { height: 70px; line-height: 64px; font-size: 28px; margin: 0 0 0 18px; }

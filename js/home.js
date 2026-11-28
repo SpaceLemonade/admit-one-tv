@@ -13,7 +13,7 @@ App.screens.home = function () {
   var BAR = [
     { label: 'Home', act: 'home' }, { label: 'Collections', act: 'soon' }, { label: 'Movies', act: 'soon' },
     { label: 'Shows', act: 'soon' }, { label: 'Search', act: 'soon' },
-    { icon: 'shuffle', act: 'soon', round: true }
+    { icon: 'shuffle', act: 'roulette', round: true }
   ];
 
   var screen = el('div', 'screen home');
@@ -27,10 +27,10 @@ App.screens.home = function () {
   var hero = null;          // { item, el parts }
   var focus = { zone: 'row', bar: 0, hero: 0, rec: null };
   var scrollY = 0;
-  var clockTimer = null, clockEl = null;
+  var topBar = null;
   var pumping = 0, queue = [];
   var dead = false, ready = false;
-  var barBtns = [], userBtn = null;
+  var barBtns = [];
 
   /* ---- data ---- */
   function listQuery(extra) {
@@ -266,33 +266,10 @@ App.screens.home = function () {
     }).catch(function () { /* no banner: the rows still work */ });
   }
 
-  /* ---- top bar ---- */
+  /* ---- top bar (js/topbar.js) ---- */
   function buildBar() {
-    var logo = el('div', 'logo');
-    logo.appendChild(UI.marquee());
-    bar.appendChild(logo);
-    var pills = el('div', 'pills');
-    BAR.forEach(function (b, i) {
-      var btn = UI.button({ text: b.label, icon: b.icon, round: b.round });
-      if (i === 0) btn.classList.add('cur');
-      pills.appendChild(btn);
-      barBtns.push({ el: btn, act: b.act, label: b.label });
-    });
-    bar.appendChild(pills);
-    userBtn = UI.button({ icon: 'user', round: true });
-    userBtn.classList.add('usr');
-    bar.appendChild(userBtn);
-    barBtns.push({ el: userBtn, act: 'user' });
-    clockEl = el('div', 'clock');
-    bar.appendChild(clockEl);
-    tick();
-    clockTimer = setInterval(tick, 20000);
-  }
-
-  function tick() {
-    var d = new Date();
-    var h = d.getHours() % 12 || 12, m = d.getMinutes();
-    clockEl.textContent = h + ':' + (m < 10 ? '0' : '') + m;
+    topBar = TopBar.build(bar, BAR, 0);
+    barBtns = topBar.btns;
   }
 
   /* ---- focus ---- */
@@ -319,18 +296,19 @@ App.screens.home = function () {
     App.push('detail', { id: item.Id, type: type });
   }
 
-  function userMenu() {
-    App.menu({
-      title: Api.state.userName || 'Account',
-      items: [{ label: 'Sign out', run: function () { App.signOut(); } }, { label: 'Cancel' }]
-    });
-  }
-
   function barAct(b) {
-    if (b.act === 'user') userMenu();
+    if (b.act === 'user') TopBar.userMenu();
+    else if (b.act === 'roulette') App.push('roulette');
     else if (b.act === 'soon') App.toast('Coming soon', 1800);
     else if (b.act === 'home') { focus.zone = heroShown() ? 'hero' : 'row'; if (focus.zone === 'row') focus.rec = vis()[0] || null; paintFocus(); }
   }
+
+  /* a press on the same bar from a page above Home (Roulette): act as if it was pressed here */
+  me.barPress = function (i) {
+    if (!ready || !barBtns[i]) return;
+    focus.zone = 'bar'; focus.bar = i; paintFocus();
+    barAct(barBtns[i]);
+  };
 
   me.onKey = function (code) {
     var v, i, rec;
@@ -395,7 +373,7 @@ App.screens.home = function () {
 
   me.destroy = function () {
     dead = true;
-    clearInterval(clockTimer);
+    if (topBar) topBar.destroy();
     recs.forEach(function (r) { r.row.destroy(); });
   };
 
