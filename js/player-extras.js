@@ -5,6 +5,9 @@
  *   onKey(code)       before its own keys (true = taken); the end-of-episode card comes first
  *   buttons()         extra buttons for the controls' second row: [{ btn, run }]
  *   destroy()         the player is closing
+ * In a Roulette channel (p.queued) the channel decides what plays next: no next-episode card (the
+ * credits get the Skip credits pill, which ends the episode and lets the channel move on) and no
+ * Episodes strip.
  * Segments come from the server's media segments (Intro Skipper plugin, Jellyfin 10.10+).
  * Audio delay: AVPlay on Tizen 4 has no call that shifts the sound against the picture (none in the
  * AVPlay reference, setStreamingProperty or tvaudiocontrol), so the button explains the TV's own
@@ -126,7 +129,7 @@ var PlayerExtras = (function () {
         }).filter(function (x) { return SKIP_LABEL[x.type] && x.e > x.s; });
         segments.sort(function (a, b) { return a.s - b.s; });
       }, function () { /* no segments on this server (no plugin, or an older Jellyfin): nothing to skip */ });
-      if (item.Type === 'Episode' && item.SeriesId) {
+      if (item.Type === 'Episode' && item.SeriesId && !p.queued) {
         Api.get('/Shows/' + item.SeriesId + '/Episodes', {
           query: { startItemId: item.Id, limit: 2, fields: 'RunTimeTicks', imageTypeLimit: 1, enableImageTypes: 'Primary,Thumb,Backdrop' }
         }).then(function (r) {
@@ -397,7 +400,7 @@ var PlayerExtras = (function () {
       var item = p.item();
       var list = [];
       var hasCh = !p.trailer && chapters.length > 1;
-      var hasEp = !p.trailer && !!(item && item.Type === 'Episode' && item.SeriesId);
+      var hasEp = !p.trailer && !p.queued && !!(item && item.Type === 'Episode' && item.SeriesId);
       chaptersBtn.style.display = hasCh ? '' : 'none';
       episodesBtn.style.display = hasEp ? '' : 'none';
       if (hasCh) list.push({ btn: chaptersBtn, run: openChapters });

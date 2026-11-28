@@ -13,7 +13,7 @@ App.screens.home = function () {
   var BAR = [
     { label: 'Home', act: 'home' }, { label: 'Collections', act: 'collections' }, { label: 'Movies', act: 'movies' },
     { label: 'Shows', act: 'shows' }, { label: 'Search', act: 'search' },
-    { icon: 'shuffle', act: 'soon', round: true }
+    { icon: 'shuffle', act: 'roulette', round: true }
   ];
 
   var screen = el('div', 'screen home');

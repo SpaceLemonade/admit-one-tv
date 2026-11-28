@@ -1,7 +1,20 @@
 /* Player: AVPlay on the TV (it plays MKV, HEVC and AC3 natively), an HTML5 <video> in a desktop browser.
  * The server is asked what this TV can play (PlaybackInfo with the profile below): direct play when it
  * can, else the server's own transcode. Subtitles are fetched as WebVTT and drawn by the app.
- * Progress goes to Jellyfin when playback starts, every 10 seconds, on pause and seek, and at the end. */
+ * Progress goes to Jellyfin when playback starts, every 10 seconds, on pause and seek, and at the end.
+ *
+ * The theatre bumper (pickBumper below, unreported) plays before a film that starts from 0:00 when
+ * Settings > Bumper is on.
+ *
+ * Hooks for Roulette (all optional, params of App.push('player', ...)):
+ *   bumper: false     no bumper for this one (Carry on, a channel's Previous); left out = the rule above
+ *   onStop(note)      once per title when it stops: { id, type, name, positionMs, durationMs, finished
+ *                     (played to the end), failed (couldn't be played) }
+ *   queue             { next(), skip(), back(), canBack() }: each resolves the next step { itemId,
+ *                     startTicks, bumper, label } or null. The end of a title (or one that can't play)
+ *                     asks next(); null leaves. skip/back add Previous and Skip to the controls: Up from
+ *                     the bar (via the skip pill when it shows). With a queue the channel decides what plays
+ *                     next, so there is no next-episode card or Episodes strip (js/player-extras.js). */
 
 /* what this TV plays: Samsung NU7100, Tizen 4 */
 function tvDeviceProfile() {
@@ -205,7 +218,13 @@ App.screens.player = function (params) {
   var subBtn = UI.button({ text: 'Subtitles', icon: 'cc' });
   btnRow.appendChild(audioBtn);
   btnRow.appendChild(subBtn);
-  [nameEl, subNameEl, tCur, tEnd, track, btnRow].forEach(function (n) { ctl.appendChild(n); });
+  // a channel's Previous and Skip (params.queue), top right, reached with Up
+  var chanRow = el('div', 'ctl-chan');
+  var prevBtn = UI.button({ text: 'Previous' });
+  var skipBtn = UI.button({ text: 'Skip' });
+  chanRow.appendChild(prevBtn);
+  chanRow.appendChild(skipBtn);
+  [nameEl, subNameEl, tCur, tEnd, track, btnRow, chanRow].forEach(function (n) { ctl.appendChild(n); });
   var msg = el('div', 'p-msg');
   var next = el('div', 'p-next');
   var nextImg = el('img');
@@ -238,7 +257,8 @@ App.screens.player = function (params) {
   var nextItem = null, nextTimer = null, nextLeft = 0, nextFocus = 0;
   var gen = 0;
   var subTouched = false;
-  var film = null, bumper = false;   // Settings > Bumper: a clip plays first; `film` waits for it
+  var inBumper = false, mainItem = null,   // the bumper plays while mainItem (the title) waits
+      step = null, noted = false, chanBtn = 1, advancing = false;
 
   /* skip intro / credits, the next-episode card over the credits, chapters, episodes and the audio
    * delay help live in js/player-extras.js; it sees the player only through these few verbs */
@@ -246,6 +266,8 @@ App.screens.player = function (params) {
     screen: screen,
     btnRow: btnRow,
     trailer: !!params.trailer,
+    // a channel or a double feature (params.queue) decides what plays next, not the credits card
+    queued: !!params.queue,
     item: function () { return item; },
     position: function () { return pendingSeek !== null ? pendingSeek : positionMs; },
     duration: function () { return durationMs; },
@@ -271,7 +293,7 @@ App.screens.player = function (params) {
     };
   }
   function report(kind) {
-    if (!item || !src || params.trailer || bumper) return;
+    if (!item || !src || params.trailer || inBumper) return;
     var path = kind === 'start' ? '/Sessions/Playing' : kind === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
     Api.post(path, { body: body(), noRedirect: true }).catch(function () { /* a missed report is not worth interrupting a film for */ });
     lastReport = Date.now();
@@ -310,7 +332,19 @@ App.screens.player = function (params) {
     btnRow.style.display = btns.length ? '' : 'none';
     btns.forEach(function (b, i) { b.btn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === i); });
     pauseMark.classList.toggle('on', paused && !ended);
+    var chan = hasChan();
+    chanRow.style.display = chan ? '' : 'none';
+    ctl.classList.toggle('chan', chan);   // the title makes room for the buttons
+    if (chan) {
+      var back = canBack();
+      prevBtn.style.display = back ? '' : 'none';
+      if (!back) chanBtn = 1;
+      prevBtn.classList.toggle('f', ctlFocus === 'chan' && chanBtn === 0);
+      skipBtn.classList.toggle('f', ctlFocus === 'chan' && chanBtn === 1);
+    }
   }
+  function hasChan() { return !!(params.queue && params.queue.skip); }
+  function canBack() { return !!(params.queue && params.queue.canBack && params.queue.canBack()); }
 
   /* ---- subtitles ---- */
   function showCue() {
@@ -400,11 +434,18 @@ App.screens.player = function (params) {
 
   function fail(text) {
     if (dead) return;
-    if (bumper) { startFilm(); return; }   // a bumper that will not play is skipped
     App.busy(false);
+    // a bumper that won't play is passed over
+    if (inBumper) { playMain(); return; }
     msg.textContent = text;
     msg.classList.add('on');
-    setTimeout(function () { if (!dead) leave(); }, 3500);
+    noteStop(false, true);
+    var my = gen;
+    setTimeout(function () {
+      if (dead || my !== gen) return;
+      // on a channel, a title that can't play is skipped
+      if (params.queue) advance('next'); else leave();
+    }, 3500);
   }
 
   /* open the item and play it. startMs: where to begin; opts: audioIndex, transcode */
@@ -474,7 +515,7 @@ App.screens.player = function (params) {
 
   function onError() {
     if (dead || ended) return;
-    if (bumper) { startFilm(); return; }
+    if (inBumper) { playMain(); return; }
     if (!forcedTranscode && playMethod !== 'Transcode') { retryAsTranscode(positionMs); return; }
     fail('Playback stopped because of an error.');
   }
@@ -546,11 +587,13 @@ App.screens.player = function (params) {
   /* ---- the end of a film or an episode ---- */
   function onEnded() {
     if (dead || ended) return;
-    if (bumper) { startFilm(); return; }
     ended = true;
     positionMs = durationMs || positionMs;
     clearInterval(tickTimer);
+    if (inBumper) { playMain(); return; }
     sendStop();
+    noteStop(true);
+    if (params.queue) { advance('next'); return; }
     if (params.trailer || item.Type !== 'Episode' || !item.SeriesId) { leave(); return; }
     Api.get('/Shows/' + item.SeriesId + '/Episodes', {
       query: { startItemId: item.Id, limit: 2, fields: 'RunTimeTicks', imageTypeLimit: 1, enableImageTypes: 'Primary,Thumb,Backdrop' }
@@ -594,20 +637,10 @@ App.screens.player = function (params) {
     nextItem = null;
     if (!ep) return;
     // a fresh run for the next episode
-    item = ep; src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
-    subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0;
+    freshRun();
+    item = ep; mainItem = ep; noted = false;
     setTitles();
     begin(backedUp(ep.UserData && ep.UserData.PlaybackPositionTicks ? ep.UserData.PlaybackPositionTicks / 10000 : 0));
-  }
-
-  /* the bumper is over: start the film from the beginning, as a fresh run */
-  function startFilm() {
-    bumper = false;
-    item = film; film = null;
-    src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
-    subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0;
-    setTitles();
-    begin(0);
   }
 
   /* Settings > Resume pre-roll: back up a few seconds when picking a film up again */
@@ -648,8 +681,102 @@ App.screens.player = function (params) {
     }
   }
 
+  /* ---- a title's run: the bumper, the stop note, Roulette's queue ---- */
+  function freshRun() {
+    src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
+    subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0; durationMs = 0; paused = false;
+    pendingSeek = null; msg.classList.remove('on');
+  }
+
+  /* where the title stopped, once (a bumper is not the title and notes nothing) */
+  function noteStop(finished, failed) {
+    if (noted || !step || !params.onStop) return;
+    noted = true;
+    var m = mainItem || { Id: step.itemId };
+    var pos = inBumper || !started ? (step.startTicks ? step.startTicks / 10000 : 0) : positionMs;
+    try {
+      params.onStop({ id: m.Id, type: m.Type, name: m.Name, positionMs: pos,
+        durationMs: m.RunTimeTicks ? m.RunTimeTicks / 10000 : durationMs, finished: !!finished, failed: !!failed });
+    } catch (e) { /* the page's note is not worth breaking playback */ }
+  }
+
+  /* open a step: fetch the title, play the bumper first (a film from 0:00, Settings > Bumper on, the
+   * step not saying bumper: false), then the title */
+  function openStep(st) {
+    step = st;
+    noted = false;
+    inBumper = false;
+    mainItem = null;
+    var my = ++gen;
+    stopEngine();
+    freshRun();
+    App.busy(true);
+    Api.get('/Items/' + st.itemId, { query: { fields: 'RunTimeTicks,MediaSources' } }).then(function (it) {
+      if (dead || my !== gen) { App.busy(false); return null; }
+      mainItem = it;
+      item = it;
+      setTitles();
+      if (st.bumper === false || st.startTicks > 0 || it.Type !== 'Movie' || !Settings.bumper()) { App.busy(false); playMain(); return null; }
+      return pickBumper().then(function (b) {
+        App.busy(false);
+        if (dead || my !== gen) return;
+        if (!b) { playMain(); return; }
+        inBumper = true;
+        item = b;
+        setTitles();
+        begin(0);
+      }, function () {
+        // no answer about the Intros library: the film without a bumper
+        App.busy(false);
+        if (!dead && my === gen) playMain();
+      });
+    }, function (err) {
+      App.busy(false);
+      if (dead || my !== gen) return;
+      fail(Api.friendly(err));
+    });
+  }
+
+  function playMain() {
+    inBumper = false;
+    freshRun();
+    item = mainItem;
+    setTitles();
+    var startTicks = step && step.startTicks || 0;
+    var start = startTicks / 10000;
+    // a film that was nearly finished starts again from the top
+    if (item.RunTimeTicks && startTicks > item.RunTimeTicks * 0.95) start = 0;
+    begin(backedUp(start));   // Settings > Resume pre-roll
+  }
+
+  /* on along the queue: 'next' (the end of a title), 'skip' or 'back' (the channel buttons) */
+  function advance(kind) {
+    var fn = params.queue && params.queue[kind];
+    if (!fn || advancing) { if (!fn) leave(); return; }
+    if (!ended) sendStop();
+    noteStop(false);
+    advancing = true;
+    var my = ++gen;
+    clearInterval(tickTimer);
+    if (engine) { try { engine.stop(); } catch (e) { /* ignore */ } engine = null; }
+    App.busy(true);
+    Promise.resolve(fn()).then(function (next) {
+      advancing = false;
+      App.busy(false);
+      if (dead || my !== gen) return;
+      if (!next) { leave(); return; }
+      ctlFocus = 'bar';
+      openStep(next);
+    }, function () {
+      advancing = false;
+      App.busy(false);
+      if (!dead && my === gen) leave();
+    });
+  }
+
   function leave() {
     if (dead) return;
+    noteStop(false);
     cleanup();
     App.pop();
   }
@@ -678,7 +805,20 @@ App.screens.player = function (params) {
     }
     if (extras.onKey(code)) return true;
     if (code === Keys.BACK || code === Keys.STOP) { leave(); return true; }
-    if (!engine || !started) return true;
+    // a channel's Previous and Skip, top right: Up from the bar (or from the skip pill, which sits
+    // between them), Down back to the bar; the media keys still play, pause and seek
+    if (controls && ctlFocus === 'chan' && (code === Keys.LEFT || code === Keys.RIGHT || code === Keys.UP || code === Keys.DOWN || code === Keys.ENTER)) {
+      if (code === Keys.LEFT && canBack()) chanBtn = 0;
+      else if (code === Keys.RIGHT) chanBtn = 1;
+      else if (code === Keys.DOWN) ctlFocus = 'bar';
+      else if (code === Keys.ENTER) { advance(chanBtn === 0 ? 'back' : 'skip'); return true; }
+      showControls();
+      return true;
+    }
+    if (!engine || !started) {
+      if (hasChan() && (code === Keys.UP || code === Keys.DOWN || code === Keys.ENTER)) showControls();
+      return true;
+    }
     switch (code) {
       case Keys.PLAY: setPaused(false); break;
       case Keys.PAUSE: setPaused(true); break;
@@ -695,6 +835,7 @@ App.screens.player = function (params) {
         break;
       case Keys.UP:
         if (!controls) showControls();
+        else if ((ctlFocus === 'bar' || ctlFocus === 'skip') && hasChan()) { ctlFocus = 'chan'; chanBtn = 1; showControls(true); }
         else { ctlFocus = 'bar'; showControls(); }
         break;
       case Keys.DOWN:
@@ -720,29 +861,7 @@ App.screens.player = function (params) {
     document.body.classList.add('playing');
     engine = null;
     paintCtl();
-    App.busy(true);
-    Api.get('/Items/' + params.itemId, { query: { fields: 'RunTimeTicks,MediaSources' } }).then(function (it) {
-      App.busy(false);   // begin() keeps its own spinner up while the stream opens
-      if (dead) return;
-      item = it;
-      setTitles();
-      var start = params.startTicks ? params.startTicks / 10000 : 0;
-      // a film that was nearly finished starts again from the top
-      if (it.RunTimeTicks && params.startTicks > it.RunTimeTicks * 0.95) start = 0;
-      start = backedUp(start);
-      // Settings > Bumper: one clip from the server's Intros first, for a film that starts from the beginning
-      if (!start && !params.startTicks && !params.trailer && it.Type === 'Movie' && Settings.bumper()) {
-        App.busy(true);
-        pickBumper().then(function (clip) {
-          App.busy(false);
-          if (dead) return;
-          if (clip) { film = it; bumper = true; item = clip; setTitles(); }
-          begin(0);
-        }, function () { App.busy(false); if (!dead) begin(0); });
-        return;
-      }
-      begin(start);
-    }, function (err) { fail(Api.friendly(err)); });
+    openStep({ itemId: params.itemId, startTicks: params.startTicks || 0, bumper: params.trailer ? false : params.bumper });
   };
 
   return me;
