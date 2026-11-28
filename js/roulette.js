@@ -180,7 +180,7 @@ App.screens.roulette = function () {
   var SPIN_LONG = 5.2, SPIN_SHORT = 3.8, BEAT = 900;
   var INTERMISSION = 600;
   var LENGTHS = ['Any length', 'Under 90 min', 'Under 2 h', 'Ends by 11 pm'];
-  var MODES = [{ act: 'spin', text: 'Spin' }];
+  var MODES = [{ act: 'spin', text: 'Spin' }, { act: 'double', text: 'Double feature' }];
   var MENU_ROW = 88, MENU_MAX = 656;
 
   var screen = el('div', 'screen roul');
@@ -1074,7 +1074,8 @@ App.screens.roulette = function () {
     clearReel();
     Roul.genres().catch(function () { /* the picker asks again */ });
     // an evening left part-way comes back in the double feature, ready to carry on
-    carry = null;
+    carry = Evening.load();
+    if (carry) kept.mode = 'double';
     buildPills();
     row = 'pills';
     pillIndex = modeIndex();
