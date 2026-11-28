@@ -180,7 +180,7 @@ App.screens.roulette = function () {
   var SPIN_LONG = 5.2, SPIN_SHORT = 3.8, BEAT = 900;
   var INTERMISSION = 600;
   var LENGTHS = ['Any length', 'Under 90 min', 'Under 2 h', 'Ends by 11 pm'];
-  var MODES = [{ act: 'spin', text: 'Spin' }, { act: 'double', text: 'Double feature' }];
+  var MODES = [{ act: 'spin', text: 'Spin' }, { act: 'double', text: 'Double feature' }, { act: 'channels', text: 'Channels' }];
   var MENU_ROW = 88, MENU_MAX = 656;
 
   var screen = el('div', 'screen roul');
