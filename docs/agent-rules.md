@@ -19,6 +19,7 @@
   so the app also runs in a desktop browser for development; map Backspace/Escape to Back there).
 - Video: Samsung's AVPlay API (`webapis.avplay`, loaded by `<script src="$WEBAPIS/webapis/webapis.js">`)
   plays MKV/HEVC/AC3 natively; use it on the TV, with an HTML5 <video> fallback when `webapis` is absent.
+- Desktop browser tests: ALWAYS start Chromium with --mute-audio, and make test videos silent (ffmpeg anullsrc or -an). A tone-bearing test video once played through the owner's laptop speakers. Close the browser when done.
 - Never log tokens or URLs that contain them. The token lives in localStorage only.
 - User-facing text: plain English, sentence case.
 - Commit per feature: `git -c user.name=SpaceLemonade -c user.email=242429668+SpaceLemonade@users.noreply.github.com commit -m "<what the person sees>" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"`
