@@ -228,6 +228,7 @@ App.screens.player = function (params) {
     btnRow: btnRow,
     trailer: !!params.trailer,
     item: function () { return item; },
+    position: function () { return pendingSeek !== null ? pendingSeek : positionMs; },
     duration: function () { return durationMs; },
     paused: function () { return paused; },
     ended: function () { return ended || dead; },
@@ -508,6 +509,7 @@ App.screens.player = function (params) {
   function seekTo(ms) {
     if (!engine || ended) return;
     clearTimeout(seekTimer);
+    clearTimeout(hideTimer);
     pendingSeek = clamp(ms, 0, Math.max(0, durationMs - 1000));
     commitSeek();
   }
