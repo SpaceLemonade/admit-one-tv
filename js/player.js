@@ -14,7 +14,8 @@
  *                     startTicks, bumper, label } or null. The end of a title (or one that can't play)
  *                     asks next(); null leaves. skip/back add Previous and Skip to the controls: Up from
  *                     the bar (via the skip pill when it shows). With a queue the channel decides what plays
- *                     next, so there is no next-episode card or Episodes strip (js/player-extras.js). */
+ *                     next, so there is no next-episode card or Episodes strip (js/player-extras.js).
+ * me.remote(cmd, ticks) takes the play commands of other devices (js/remote.js). */
 
 /* what this TV plays: Samsung NU7100, Tizen 4 */
 function tvDeviceProfile() {
@@ -853,6 +854,20 @@ App.screens.player = function (params) {
         break;
     }
     return true;
+  };
+
+  /* commands from another device (js/remote.js): Pause, Unpause, PlayPause, Stop, Seek (ticks),
+   * NextTrack and PreviousTrack (a channel's Skip and Previous); anything else is ignored */
+  me.remote = function (cmd, ticks) {
+    if (dead) return;
+    if (cmd === 'Stop') { leave(); return; }
+    if (cmd === 'NextTrack' && hasChan()) { advance('skip'); return; }
+    if (cmd === 'PreviousTrack' && canBack()) { advance('back'); return; }
+    if (!engine || !started || inBumper) return;
+    if (cmd === 'Pause') setPaused(true);
+    else if (cmd === 'Unpause') setPaused(false);
+    else if (cmd === 'PlayPause') setPaused(!paused);
+    else if (cmd === 'Seek') seekTo(ticks / 10000);
   };
 
   me.destroy = function () { cleanup(); };
