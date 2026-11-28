@@ -312,3 +312,14 @@ input { font-family: inherit; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-card span { position: absolute; left: 0; top: 232px; width: 320px; font-size: 24px; line-height: 30px; color: var(--muted); white-space: nowrap; }
 .ps-card.f b { color: #fff; }
+/* audio delay help */
+.ico.delay { -webkit-mask-image: url(../images/icons/35px/clock.png); }
+.p-help { position: absolute; left: 420px; top: 150px; width: 1080px; padding: 44px 56px 40px; border-radius: 28px; background: rgba(28,29,23,.94);
+  border: 2px solid var(--line); display: none; }
+.p-help.on { display: block; }
+.ph-title { font: 400 62px/66px Bebas, sans-serif; letter-spacing: 2px; color: #fff; text-transform: uppercase; }
+.ph-lead { margin-top: 10px; font-size: 28px; line-height: 38px; color: var(--text); }
+.ph-head { margin-top: 30px; font: 400 36px/40px Bebas, sans-serif; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; }
+.ph-step { position: relative; margin-top: 12px; padding-left: 34px; font-size: 27px; line-height: 36px; color: var(--text); }
+.ph-step::before { content: ''; position: absolute; left: 4px; top: 13px; width: 12px; height: 12px; border-radius: 6px; background: var(--muted); }
+.ph-foot { margin-top: 30px; font-size: 25px; line-height: 34px; color: var(--muted); }

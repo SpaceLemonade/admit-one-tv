@@ -5,7 +5,10 @@
  *   onKey(code)       before its own keys (true = taken); the end-of-episode card comes first
  *   buttons()         extra buttons for the controls' second row: [{ btn, run }]
  *   destroy()         the player is closing
- * Segments come from the server's media segments (Intro Skipper plugin, Jellyfin 10.10+). */
+ * Segments come from the server's media segments (Intro Skipper plugin, Jellyfin 10.10+).
+ * Audio delay: AVPlay on Tizen 4 has no call that shifts the sound against the picture (none in the
+ * AVPlay reference, setStreamingProperty or tvaudiocontrol), so the button explains the TV's own
+ * settings instead of offering a slider that would do nothing. */
 var PlayerExtras = (function () {
   var NEXT_SECONDS = 10;
   var SKIP_LABEL = { intro: 'Skip intro', recap: 'Skip recap', outro: 'Skip credits' };
@@ -68,6 +71,34 @@ var PlayerExtras = (function () {
     p.btnRow.appendChild(chaptersBtn);
     p.btnRow.appendChild(episodesBtn);
 
+    /* ---- the audio delay help ---- */
+    var delayBtn = UI.button({ text: 'Audio delay', icon: 'delay' });
+    p.btnRow.appendChild(delayBtn);
+    var help = el('div', 'p-help');
+    help.appendChild(el('div', 'ph-title', 'Audio delay'));
+    help.appendChild(el('div', 'ph-lead', "This TV can't move an app's sound against its picture, so the fix is in the TV's own settings: press Home, then Settings."));
+    help.appendChild(el('div', 'ph-head', 'Sound comes after the picture'));
+    help.appendChild(el('div', 'ph-step', 'Sound › Expert Settings › Digital Output Audio Format: choose PCM. The soundbar then skips its own Dolby decoding, which is often what makes it late (the sound becomes stereo).'));
+    help.appendChild(el('div', 'ph-step', 'Sound › Expert Settings › Digital Output Audio Delay: set it to 0.'));
+    help.appendChild(el('div', 'ph-step', "Look in the soundbar's own settings for AV sync or audio sync."));
+    help.appendChild(el('div', 'ph-head', 'Sound comes before the picture'));
+    help.appendChild(el('div', 'ph-step', 'Sound › Expert Settings › Digital Output Audio Delay: raise it until voices match lips.'));
+    help.appendChild(el('div', 'ph-foot', 'These affect a soundbar on HDMI ARC or optical. Press OK or Back to close.'));
+    p.screen.appendChild(help);
+    var helpOn = false;
+    function openHelp() {
+      helpOn = true;
+      p.screen.classList.add('x-open');
+      help.classList.add('on');
+    }
+    function closeHelp(backToControls) {
+      if (!helpOn) return;
+      helpOn = false;
+      help.classList.remove('on');
+      p.screen.classList.remove('x-open');
+      if (backToControls) p.showControls();
+    }
+
     /* ---- loading what belongs to an item ---- */
     function reset(item) {
       gen++;
@@ -79,6 +110,7 @@ var PlayerExtras = (function () {
       chapters = [];
       hideCard();
       closeStrip(false);
+      closeHelp(false);
       paintSkip(null);
       if (!item || p.trailer) return;
       var my = gen;
@@ -122,7 +154,7 @@ var PlayerExtras = (function () {
       if (show && seg !== skipSeg) skipText.textContent = SKIP_LABEL[seg.type];
       skipSeg = seg;
       // the pill has the focus whenever the controls are away; with them up, only after Up from the bar
-      var f = show && !busyElsewhere() && !stripOn && (p.controls() ? p.ctlFocus() === 'skip' : true);
+      var f = show && !busyElsewhere() && !stripOn && !helpOn && (p.controls() ? p.ctlFocus() === 'skip' : true);
       if (f !== skipFocused) { skipFocused = f; skip.classList.toggle('f', f); }
       if (!show && p.ctlFocus() === 'skip') p.setCtlFocus('bar');
     }
@@ -331,7 +363,7 @@ var PlayerExtras = (function () {
       if (skipDismissed && seg !== skipDismissed) skipDismissed = null;
       // the credits card: an episode with another after it, offered once
       if (cardOn && (!seg || seg !== cardSeg)) hideCard();
-      if (seg && seg.type === 'outro' && nextEp && !offered && !busyElsewhere() && !stripOn) showCard(seg);
+      if (seg && seg.type === 'outro' && nextEp && !offered && !busyElsewhere() && !stripOn && !helpOn) showCard(seg);
       var pill = seg;
       if (pill && pill.type === 'outro' && nextEp) pill = null;          // the card has the credits instead
       if (pill && pos >= pill.e - 1000) pill = null;                     // gone one second before the end
@@ -340,6 +372,10 @@ var PlayerExtras = (function () {
     };
 
     me.onKey = function (code) {
+      if (helpOn) {
+        if (code === Keys.ENTER || code === Keys.BACK) { closeHelp(true); return true; }
+        return code === Keys.LEFT || code === Keys.RIGHT || code === Keys.UP || code === Keys.DOWN;
+      }
       if (stripOn) return stripKey(code);
       if (cardOn) return cardKey(code);
       if (skipFocused) {
@@ -366,6 +402,8 @@ var PlayerExtras = (function () {
       episodesBtn.style.display = hasEp ? '' : 'none';
       if (hasCh) list.push({ btn: chaptersBtn, run: openChapters });
       if (hasEp) list.push({ btn: episodesBtn, run: openEpisodes });
+      delayBtn.style.display = p.trailer ? 'none' : '';
+      if (!p.trailer) list.push({ btn: delayBtn, run: openHelp });
       return list;
     };
 
@@ -373,6 +411,7 @@ var PlayerExtras = (function () {
       gen++;
       hideCard();
       closeStrip(false);
+      closeHelp(false);
     };
 
     return me;
