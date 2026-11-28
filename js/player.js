@@ -240,6 +240,27 @@ App.screens.player = function (params) {
   var subTouched = false;
   var film = null, bumper = false;   // Settings > Bumper: a clip plays first; `film` waits for it
 
+  /* skip intro / credits, the next-episode card over the credits, chapters, episodes and the audio
+   * delay help live in js/player-extras.js; it sees the player only through these few verbs */
+  var extras = PlayerExtras.attach({
+    screen: screen,
+    btnRow: btnRow,
+    trailer: !!params.trailer,
+    item: function () { return item; },
+    position: function () { return pendingSeek !== null ? pendingSeek : positionMs; },
+    duration: function () { return durationMs; },
+    paused: function () { return paused; },
+    ended: function () { return ended || dead; },
+    controls: function () { return controls; },
+    ctlFocus: function () { return ctlFocus; },
+    setCtlFocus: function (f) { ctlFocus = f; paintCtl(); },
+    showControls: function () { showControls(); },
+    hideControls: function () { clearTimeout(hideTimer); controls = false; ctlFocus = 'bar'; ctl.classList.remove('on'); subsEl.classList.remove('up'); paintCtl(); },
+    seekTo: function (ms) { seekTo(ms); },
+    finish: function () { onEnded(); },
+    playEpisode: function (ep, finished) { playEpisode(ep, finished); }
+  });
+
   /* ---- reporting to Jellyfin ---- */
   function body() {
     return {
@@ -273,7 +294,7 @@ App.screens.player = function (params) {
     subsEl.classList.remove('up');
     paintCtl();
   }
-  function hasPickers() { return audioStreams.length > 1 || subStreams.length > 0; }
+  function hasPickers() { return ctlButtons().length > 0; }
   function paintCtl() {
     var shown = pendingSeek !== null ? pendingSeek : positionMs;
     var d = durationMs || 1;
@@ -285,9 +306,9 @@ App.screens.player = function (params) {
     track.classList.toggle('f', ctlFocus === 'bar' && controls);
     audioBtn.style.display = audioStreams.length > 1 ? '' : 'none';
     subBtn.style.display = subStreams.length ? '' : 'none';
-    btnRow.style.display = hasPickers() ? '' : 'none';
-    audioBtn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === 0);
-    subBtn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === 1);
+    var btns = ctlButtons();
+    btnRow.style.display = btns.length ? '' : 'none';
+    btns.forEach(function (b, i) { b.btn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === i); });
     pauseMark.classList.toggle('on', paused && !ended);
   }
 
@@ -473,6 +494,7 @@ App.screens.player = function (params) {
       if (!seeking && pendingSeek === null) positionMs = engine.time();
       if (!durationMs || engine.duration()) durationMs = engine.duration() || durationMs;
       showCue();
+      extras.tick(positionMs);
       if (controls) paintCtl();
       if (!paused && Date.now() - lastReport >= REPORT_EVERY) report('progress');
     }, 250);
@@ -503,6 +525,14 @@ App.screens.player = function (params) {
       report('progress');
     });
     if (!paused) hideTimer = setTimeout(hideControls, HIDE_AFTER);
+  }
+  /* jump straight to a place (skip, chapters) */
+  function seekTo(ms) {
+    if (!engine || ended) return;
+    clearTimeout(seekTimer);
+    clearTimeout(hideTimer);
+    pendingSeek = clamp(ms, 0, Math.max(0, durationMs - 1000));
+    commitSeek();
   }
   function setPaused(p) {
     if (!engine || ended) return;
@@ -582,6 +612,25 @@ App.screens.player = function (params) {
 
   /* Settings > Resume pre-roll: back up a few seconds when picking a film up again */
   function backedUp(ms) { return ms > 0 ? Math.max(0, ms - Settings.preroll() * 1000) : 0; }
+  /* leave this episode for another (the credits card, the episode list) through the next-episode path;
+   * finished: report it as watched to the end */
+  function playEpisode(ep, finished) {
+    if (!ep || dead) return;
+    clearTimeout(seekTimer);
+    pendingSeek = null;
+    if (finished) positionMs = durationMs || positionMs;
+    sendStop();
+    nextItem = ep;
+    playNext();
+  }
+
+  /* the second row of the controls: Audio, Subtitles, then the extras' buttons */
+  function ctlButtons() {
+    var list = [];
+    if (audioStreams.length > 1) list.push({ btn: audioBtn, run: audioMenu });
+    if (subStreams.length) list.push({ btn: subBtn, run: subMenu });
+    return list.concat(extras.buttons());
+  }
 
   function sendStop() {
     if (stoppedSent || !started) return;
@@ -611,6 +660,7 @@ App.screens.player = function (params) {
     dead = true;
     gen++;
     clearTimeout(hideTimer); clearTimeout(seekTimer); clearInterval(tickTimer); clearInterval(nextTimer);
+    extras.destroy();
     if (engine) { try { engine.stop(); } catch (e) { /* ignore */ } engine = null; }
     App.busy(false);
     document.body.classList.remove('playing');
@@ -626,6 +676,7 @@ App.screens.player = function (params) {
       paintNext();
       return true;
     }
+    if (extras.onKey(code)) return true;
     if (code === Keys.BACK || code === Keys.STOP) { leave(); return true; }
     if (!engine || !started) return true;
     switch (code) {
@@ -635,11 +686,11 @@ App.screens.player = function (params) {
       case Keys.FF: seekBy(3); break;
       case Keys.RW: seekBy(-3); break;
       case Keys.LEFT:
-        if (controls && ctlFocus === 'btns') { if (ctlBtn > 0 && audioStreams.length > 1) ctlBtn = 0; showControls(); }
+        if (controls && ctlFocus === 'btns') { if (ctlBtn > 0) ctlBtn--; showControls(); }
         else seekBy(-1);
         break;
       case Keys.RIGHT:
-        if (controls && ctlFocus === 'btns') { if (ctlBtn < 1 && subStreams.length) ctlBtn = 1; showControls(); }
+        if (controls && ctlFocus === 'btns') { if (ctlBtn < ctlButtons().length - 1) ctlBtn++; showControls(); }
         else seekBy(1);
         break;
       case Keys.UP:
@@ -650,12 +701,12 @@ App.screens.player = function (params) {
         if (!controls) showControls();
         else if (hasPickers()) {
           ctlFocus = 'btns';
-          ctlBtn = audioStreams.length > 1 ? 0 : 1;
+          ctlBtn = 0;
           showControls();
         }
         break;
       case Keys.ENTER:
-        if (controls && ctlFocus === 'btns') { if (ctlBtn === 0) audioMenu(); else subMenu(); }
+        if (controls && ctlFocus === 'btns') { var b = ctlButtons()[ctlBtn]; if (b) b.run(); }
         else if (!controls && !paused) { setPaused(true); }
         else setPaused(!paused);
         break;

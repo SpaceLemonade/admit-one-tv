@@ -371,3 +371,61 @@ body.bg-on .marq .fill { background: transparent; }
   -webkit-mask-image: url(../images/icons/36px/check.png); -webkit-mask-size: 100% 100%; }
 .se-theme .th-tile .ring { display: none; position: absolute; left: -8px; top: -8px; width: 312px; height: 202px; border-radius: 22px; border: 5px solid var(--white); }
 .se-theme .th-tile.f .ring { display: block; }
+
+/* ==== Player extras (js/player-extras.js): skip pill, next-episode card over the credits ==== */
+.p-skip { position: absolute; right: 96px; bottom: 96px; margin: 0; background: rgba(28,29,23,.82); border-color: rgba(255,255,255,.34);
+  opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s, background-color .12s, color .12s; }
+.p-skip.on { opacity: 1; visibility: visible; }
+.p-skip.f { background: var(--white); color: var(--ground-deep); border-color: var(--white); }
+.ctl.on ~ .p-skip, .ctl.on ~ .p-upnext { -webkit-transform: translate3d(0,-150px,0); transform: translate3d(0,-150px,0); }
+.p-next.on ~ .p-skip, .p-next.on ~ .p-upnext { display: none; }
+.p-upnext { position: absolute; right: 96px; bottom: 96px; width: 720px; padding: 22px 30px 26px; border-radius: 16px;
+  background: rgba(28,29,23,.9); border: 2px solid var(--line); opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s; }
+.p-upnext.on { opacity: 1; visibility: visible; }
+.un-head { font: 400 34px/38px Bebas, sans-serif; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; }
+.un-name { font-size: 32px; line-height: 42px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.un-foot { margin-top: 18px; height: 60px; white-space: nowrap; }
+.un-count { display: inline-block; width: 220px; line-height: 60px; font-size: 27px; color: var(--muted); vertical-align: top; }
+.un-foot .btn { height: 60px; line-height: 54px; font-size: 26px; padding: 0 26px; margin-right: 0; margin-left: 14px; }
+/* chapters and episodes strip (playback keeps running underneath) */
+.ico.chapters { -webkit-mask-image: url(../images/icons/osd_chapters.png); }
+.ico.episodes { -webkit-mask-image: url(../images/icons/36px/tv.png); }
+.screen.x-open .ctl, .screen.x-open .p-skip { opacity: 0; visibility: hidden; }
+.screen.x-open .subs { bottom: 470px; }
+.p-strip { position: absolute; left: 0; top: 600px; width: 1920px; height: 480px; display: none;
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.78) 30%, rgba(0,0,0,.9)); }
+.p-strip.on { display: block; }
+.ps-title { position: absolute; left: 96px; top: 74px; font: 400 50px/56px Bebas, sans-serif; letter-spacing: 2px; color: #fff; text-transform: uppercase; }
+.ps-view { position: absolute; left: 0; top: 150px; width: 1920px; height: 330px; overflow: hidden; }
+.ps-track { position: absolute; left: 96px; top: 14px; width: 1px; height: 1px; transition: transform .24s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.ps-card { position: absolute; left: 0; top: 0; width: 320px; height: 300px; }
+.ps-art { position: absolute; left: 0; top: 0; width: 320px; height: 180px; border-radius: 8px; background: var(--raised); overflow: hidden;
+  box-shadow: 0 0 0 0 rgba(255,255,255,0); transition: box-shadow .12s; }
+.ps-art img { position: absolute; left: 0; top: 0; width: 320px; height: 180px; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.ps-art img.ld { opacity: 1; }
+.ps-ph { position: absolute; left: 14px; right: 14px; top: 64px; text-align: center; font-size: 24px; line-height: 28px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-card.ld .ps-ph { display: none; }
+.ps-card.f .ps-art { box-shadow: 0 0 0 5px var(--white); }
+.ps-prog { display: none; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.6); }
+.ps-prog i { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.ps-tick { display: none; position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 20px; background: var(--accent); }
+.ps-tick::after { content: ''; position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; background: var(--on-accent);
+  -webkit-mask-image: url(../images/icons/36px/check.png); -webkit-mask-size: 100% 100%; }
+.ps-now { display: none; position: absolute; left: 8px; top: 8px; padding: 0 12px; height: 34px; line-height: 34px; border-radius: 17px;
+  background: var(--accent); color: var(--on-accent); font-size: 22px; font-weight: 700; }
+.ps-card b { position: absolute; left: 0; top: 196px; width: 320px; font-size: 27px; line-height: 34px; font-weight: 500; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-card span { position: absolute; left: 0; top: 232px; width: 320px; font-size: 24px; line-height: 30px; color: var(--muted); white-space: nowrap; }
+.ps-card.f b { color: #fff; }
+/* audio delay help */
+.ico.delay { -webkit-mask-image: url(../images/icons/35px/clock.png); }
+.p-help { position: absolute; left: 420px; top: 150px; width: 1080px; padding: 44px 56px 40px; border-radius: 28px; background: rgba(28,29,23,.94);
+  border: 2px solid var(--line); display: none; }
+.p-help.on { display: block; }
+.ph-title { font: 400 62px/66px Bebas, sans-serif; letter-spacing: 2px; color: #fff; text-transform: uppercase; }
+.ph-lead { margin-top: 10px; font-size: 28px; line-height: 38px; color: var(--text); }
+.ph-head { margin-top: 30px; font: 400 36px/40px Bebas, sans-serif; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; }
+.ph-step { position: relative; margin-top: 12px; padding-left: 34px; font-size: 27px; line-height: 36px; color: var(--text); }
+.ph-step::before { content: ''; position: absolute; left: 4px; top: 13px; width: 12px; height: 12px; border-radius: 6px; background: var(--muted); }
+.ph-foot { margin-top: 30px; font-size: 25px; line-height: 34px; color: var(--muted); }
