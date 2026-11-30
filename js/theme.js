@@ -91,11 +91,13 @@ var Theme = (function () {
 
   function apply(p) {
     var s = document.documentElement.style;
+    var rgb = hexToRgb(p.accent);
     s.setProperty('--ground', p.ground);
     s.setProperty('--ground-deep', p.groundDeep);
     s.setProperty('--raised', p.raised);
     s.setProperty('--line', p.line);
     s.setProperty('--accent', p.accent);
+    s.setProperty('--accent-rgb', rgb[0] + ',' + rgb[1] + ',' + rgb[2]);
     s.setProperty('--on-accent', p.onAccent);
     s.setProperty('--text', p.text);
     s.setProperty('--muted', p.muted);

@@ -232,6 +232,7 @@ App.screens.home = function () {
     h.appendChild(t); h.appendChild(m); h.appendChild(o);
     var btns = el('div', 'h-btns');
     var play = UI.button({ text: 'Play', icon: 'play' });
+    play.classList.add('primary');
     var info = UI.button({ text: 'More info' });
     btns.appendChild(play); btns.appendChild(info);
     h.appendChild(btns);
@@ -243,7 +244,15 @@ App.screens.home = function () {
   function showHero(item) {
     hero.item = item;
     hero.title.textContent = item.Name.toUpperCase();
-    hero.meta.textContent = Fmt.meta(item);
+    hero.meta.innerHTML = '';
+    var parts = [];
+    if (item.ProductionYear) parts.push(el('span', '', String(item.ProductionYear)));
+    if (item.OfficialRating) parts.push(el('span', 'chip', item.OfficialRating));
+    if (item.RunTimeTicks) parts.push(el('span', '', Fmt.runtime(item.RunTimeTicks)));
+    parts.forEach(function (p, i) {
+      if (i) hero.meta.appendChild(el('span', 'sep', '·'));
+      hero.meta.appendChild(p);
+    });
     hero.ov.textContent = item.Overview || '';
     hero.img.src = Api.img(item, 'backdrop', 1400, 788);
     setHeroPlayLabel();

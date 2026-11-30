@@ -6,42 +6,93 @@
 App.screens.stubs = function () {
   var COLS = 3;
   var CELL_W = 592, CELL_H = 260;     // a stub is 560 x 224; the rest is the gap shared round it
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  var INK = '#2A2417';
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  var ROWS_LET = 'ABCDEFGHJKLM';
+
+  var STOCKS = {
+    classic: { cls: 'st-classic', trim: '#8F6F3D' },
+    rose:    { cls: 'st-rose',    trim: '#A63636' },
+    sky:     { cls: 'st-sky',     trim: '#2A5B82' },
+    gold:    { cls: 'st-gold',    trim: '#9A6510' },
+    amber:   { cls: 'st-amber',   trim: '#AE4719' },
+    mint:    { cls: 'st-mint',    trim: '#266B4E' }
+  };
 
   var screen = el('div', 'screen stubs');
   var me = { el: screen };
+
+  /* soft ambient backdrop behind the ticket wall (follows the focused stub) */
+  var bg = el('div', 'st-bg');
+  var bgImg = el('img');
+  bg.appendChild(bgImg);
+  bg.appendChild(el('div', 'st-bg-fade'));
+
   var top = el('div', 'st-top');
   var heading = el('div', 'st-h', 'STUBS');
-  var recapEl = el('div', 'st-recap');
-  var allTime = el('div', 'st-all');
-  top.appendChild(heading); top.appendChild(recapEl); top.appendChild(allTime);
+  var badgesEl = el('div', 'st-badges');
+  top.appendChild(heading); top.appendChild(badgesEl);
+
   var view = el('div', 'st-view');
   var strip = el('div', 'st-strip');
   view.appendChild(strip);
   var message = el('div', 'st-msg', 'Finding your stubs…');
-  screen.appendChild(top); screen.appendChild(view); screen.appendChild(message);
+  screen.appendChild(bg); screen.appendChild(top); screen.appendChild(view); screen.appendChild(message);
 
   var stubs = [];
   var index = 0, firstRow = 0;
   var cards = {};        // film index -> element
   var pool = [];
   var dead = false;
-  var accentInk = INK;
+  var bgTimer = null, bgShown = '';
 
-  /* ---- numbers ---- */
+  /* ---- numbers & helpers ---- */
   function pad(n, len) { var s = String(n); while (s.length < len) s = '0' + s; return s; }
 
-  function luminance(hex) {
-    var c = [1, 3, 5].map(function (i) {
-      var x = parseInt(hex.substr(i, 2), 16) / 255;
-      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-    });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  function hashOf(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 65536;
+    return h;
+  }
+
+  function tiltOf(id) { return hashOf(id) / 65535 * 4.4 - 2.2; }
+
+  function seatOf(id) {
+    var h = hashOf(id + ':seat');
+    var scr = (h % 8) + 1;
+    var row = ROWS_LET.charAt((h >> 3) % ROWS_LET.length);
+    var seat = ((h >> 7) % 24) + 1;
+    return 'SCREEN ' + scr + ' · ROW ' + row + ' · SEAT ' + seat;
+  }
+
+  function stockOf(genres) {
+    var i, g;
+    for (i = 0; i < genres.length; i++) {
+      g = String(genres[i] || '').toLowerCase();
+      if (/horror|thriller|mystery|crime/.test(g)) return STOCKS.rose;
+      if (/sci-fi|science fiction|fantasy/.test(g)) return STOCKS.sky;
+      if (/animation|documentary|history/.test(g)) return STOCKS.mint;
+      if (/action|adventure|war|western/.test(g)) return STOCKS.amber;
+      if (/comedy|family|music/.test(g)) return STOCKS.gold;
+    }
+    return STOCKS.classic;
+  }
+
+  function shortGenre(genres) {
+    if (!genres || !genres.length) return '';
+    var g = String(genres[0] || '');
+    if (/science fiction/i.test(g)) return 'SCI-FI';
+    return g.toUpperCase();
   }
 
   function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
+
+  function clock12(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    if (h === 0 && m === 0 && d.getSeconds() === 0) return '';
+    var ap = h >= 12 ? 'PM' : 'AM';
+    return (h % 12 || 12) + ':' + pad(m, 2) + ' ' + ap;
+  }
 
   function filmFrom(item) {
     var ud = item.UserData || {};
@@ -49,11 +100,24 @@ App.screens.stubs = function () {
     var when = played ? new Date(played) : null;
     if (when && isNaN(when.getTime())) when = null;
     var ticks = item.RunTimeTicks || 0;
+    var genres = item.Genres || [];
+    var dText = 'DATE UNKNOWN';
+    if (when) {
+      var tm = clock12(when);
+      dText = DAYS[when.getDay()] + ' ' + when.getDate() + ' ' + MONTHS[when.getMonth()] + ' ' + when.getFullYear() + (tm ? ' · ' + tm : '');
+    }
     return {
-      id: item.Id, title: item.Name || '', played: when ? played : '', when: when,
+      id: item.Id, raw: item, title: item.Name || '',
+      year: item.ProductionYear ? String(item.ProductionYear) : '',
+      rating: item.OfficialRating || '',
+      favorite: !!ud.IsFavorite,
+      playCount: ud.PlayCount || 0,
+      played: when ? played : '', when: when,
       day: when ? dayKey(when) : '',
-      dateText: when ? DAYS[when.getDay()] + ' ' + when.getDate() + ' ' + MONTHS[when.getMonth()] + ' ' + when.getFullYear() : 'Date unknown',
-      minutes: Math.floor(ticks / 600000000), ticks: ticks, genres: item.Genres || [], serial: 0
+      dateText: dText,
+      minutes: Math.floor(ticks / 600000000), ticks: ticks,
+      genres: genres, genreTag: shortGenre(genres), stock: stockOf(genres),
+      seat: seatOf(item.Id), serial: 0
     };
   }
 
@@ -91,12 +155,39 @@ App.screens.stubs = function () {
 
   function oneDecimal(v) { var t = Math.floor(v * 10 + 0.5); return Math.floor(t / 10) + '.' + (t % 10); }
 
-  function showRecap(r) {
+  function addBadge(val, lbl) {
+    var b = el('div', 'st-badge');
+    b.appendChild(el('b', '', val));
+    b.appendChild(el('span', '', lbl));
+    badgesEl.appendChild(b);
+  }
+
+  function showRecap(r, allCount) {
     heading.textContent = 'STUBS · ' + r.year;
-    var parts = [r.films === 1 ? '1 film' : r.films + ' films', oneDecimal(r.hours) + ' hours'];
-    if (r.topGenre) parts.push('top genre ' + r.topGenre);
-    if (r.longestStreak > 0) parts.push('longest streak ' + (r.longestStreak === 1 ? '1 day' : r.longestStreak + ' days'));
-    recapEl.textContent = parts.join('  ·  ');
+    badgesEl.innerHTML = '';
+    addBadge(String(r.films), r.films === 1 ? 'FILM' : 'FILMS');
+    addBadge(oneDecimal(r.hours) + 'H', 'WATCHED');
+    if (r.topGenre) addBadge(r.topGenre.toUpperCase(), 'TOP GENRE');
+    if (r.longestStreak > 0) addBadge(r.longestStreak + (r.longestStreak === 1 ? ' DAY' : ' DAYS'), 'STREAK');
+    addBadge(String(allCount), 'ALL TIME');
+  }
+
+  /* ---- ambient focused-film backdrop ---- */
+  function syncBg() {
+    clearTimeout(bgTimer);
+    var f = stubs[index];
+    if (!f) return;
+    bgTimer = setTimeout(function () {
+      if (dead) return;
+      var url = Api.img(f.raw, 'backdrop', 1280, 720);
+      if (url === bgShown) return;
+      bgShown = url;
+      bgImg.className = '';
+      if (!url) { bgImg.removeAttribute('src'); return; }
+      bgImg.onload = function () { if (!dead && bgShown === url) bgImg.className = 'ld'; };
+      bgImg.onerror = function () { if (bgShown === url) bgImg.className = ''; };
+      bgImg.src = url;
+    }, 220);
   }
 
   /* ---- one stub ---- */
@@ -111,43 +202,99 @@ App.screens.stubs = function () {
     var c = el('div', 'stub');
     var tk = el('div', 'tk');
     var zz = el('div', 'zz');
+    zz.appendChild(halves('shadow'));
     zz.appendChild(halves('edge'));
     zz.appendChild(halves('paper'));
+    zz.appendChild(el('div', 'frame'));
     zz.appendChild(el('div', 'perf'));
+
+    var pBox = el('div', 'poster');
+    var pPh = el('div', 'p-ph');
+    var pImg = el('img');
+    pBox.appendChild(pPh); pBox.appendChild(pImg);
+
     var txt = el('div', 'txt');
-    var admit = el('div', 'admit', 'ADMIT ONE');
+    var topLine = el('div', 'admit');
+    var admitTxt = el('span', 'admit-l', '★ ADMIT ONE ★');
+    var genreTxt = el('span', 'admit-g');
+    topLine.appendChild(admitTxt); topLine.appendChild(genreTxt);
     var ttl = el('div', 'ttl');
+    var meta = el('div', 'meta');
     var dt = el('div', 'dt');
-    txt.appendChild(admit); txt.appendChild(ttl); txt.appendChild(dt);
+    var seat = el('div', 'seat');
+    txt.appendChild(topLine); txt.appendChild(ttl); txt.appendChild(meta); txt.appendChild(dt); txt.appendChild(seat);
+
+    var stamp = el('div', 'stamp');
+
+    var serBox = el('div', 'ser-box');
     var ser = el('div', 'ser');
-    zz.appendChild(txt); zz.appendChild(ser);
+    var bar = el('div', 'barcode');
+    serBox.appendChild(ser); serBox.appendChild(bar);
+
+    zz.appendChild(pBox); zz.appendChild(txt); zz.appendChild(stamp); zz.appendChild(serBox);
     tk.appendChild(zz);
     c.appendChild(tk);
-    c._tk = tk; c._admit = admit; c._ttl = ttl; c._dt = dt; c._ser = ser;
+    c._tk = tk; c._pBox = pBox; c._pPh = pPh; c._pImg = pImg;
+    c._genre = genreTxt; c._ttl = ttl; c._meta = meta; c._dt = dt; c._seat = seat;
+    c._stamp = stamp; c._ser = ser; c._perf = zz.querySelector('.perf');
     return c;
   }
 
-  /* a small tilt, -2 to 2 degrees, the same for a film every time (from its id) */
-  function tiltOf(id) {
-    var hash = 0;
-    for (var i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) % 65536;
-    return hash / 65535 * 4 - 2;
+  function applyPose(c, focused) {
+    c._tk.style.transform = focused ? 'rotate(0deg) scale(1.06)' : ('rotate(' + c._tilt.toFixed(2) + 'deg) scale(1)');
   }
 
   function fillStub(c, f, i) {
     var col = i % COLS, row = Math.floor(i / COLS);
+    c.className = 'stub ' + f.stock.cls;
     c.style.transform = 'translate3d(' + (col * CELL_W) + 'px,' + (row * CELL_H) + 'px,0)';
-    c._tk.style.transform = 'rotate(' + tiltOf(f.id).toFixed(2) + 'deg)';
+    c._tilt = tiltOf(f.id);
+    c._filmId = f.id;
+    applyPose(c, i === index);
+
+    c._genre.textContent = f.genreTag;
     c._ttl.textContent = f.title.toUpperCase();
+
+    var m = [];
+    if (f.year) m.push(f.year);
+    if (f.rating) m.push(f.rating);
     var len = lenText(f.minutes);
-    c._dt.textContent = len ? f.dateText + '  ·  ' + len : f.dateText;
-    c._ser.textContent = f.serial > 0 ? 'No. ' + pad(f.serial, 6) : '';
-    c._admit.style.color = accentInk;
-    c._ser.style.color = accentInk;
-    c.querySelector('.perf').style.backgroundImage =
-      'repeating-linear-gradient(to bottom,' + accentInkPerf + ' 0,' + accentInkPerf + ' 9px,transparent 9px,transparent 16px)';
+    if (len) m.push(len);
+    c._meta.textContent = m.join('  ·  ');
+
+    c._dt.textContent = f.dateText;
+    c._seat.textContent = f.seat;
+    c._ser.textContent = f.serial > 0 ? 'NO. ' + pad(f.serial, 6) : 'STUB';
+    c._perf.style.backgroundImage =
+      'repeating-linear-gradient(to bottom,' + f.stock.trim + ' 0,' + f.stock.trim + ' 8px,transparent 8px,transparent 15px)';
+
+    if (f.favorite && f.playCount > 1) {
+      c._stamp.className = 'stamp fav on';
+      c._stamp.textContent = '★ FAV · ' + f.playCount + '×';
+    } else if (f.favorite) {
+      c._stamp.className = 'stamp fav on';
+      c._stamp.textContent = '★ FAVORITE';
+    } else if (f.playCount > 1) {
+      c._stamp.className = 'stamp seen on';
+      c._stamp.textContent = 'SEEN ' + f.playCount + '×';
+    } else {
+      c._stamp.className = 'stamp';
+      c._stamp.textContent = '';
+    }
+
+    var pUrl = Api.img(f.raw, 'poster', 140, 210);
+    c._pImg.className = '';
+    c._pPh.textContent = f.title ? f.title.charAt(0).toUpperCase() : '★';
+    if (pUrl) {
+      c._pBox.classList.remove('noimg');
+      c._pImg.onload = function () { if (c._filmId === f.id) c._pImg.className = 'ld'; };
+      c._pImg.onerror = function () { if (c._filmId === f.id) c._pBox.classList.add('noimg'); };
+      c._pImg.src = pUrl;
+    } else {
+      c._pBox.classList.add('noimg');
+      c._pImg.removeAttribute('src');
+    }
   }
-  var accentInkPerf = '#F56E0F';
 
   /* ---- drawing the visible rows ---- */
   function layout() {
@@ -165,20 +312,22 @@ App.screens.stubs = function () {
       var c = cards[i];
       if (!c) {
         c = pool.pop() || makeStub();
-        c.className = 'stub';
         fillStub(c, stubs[i], i);
         strip.appendChild(c);
         cards[i] = c;
       }
-      c.classList.toggle('f', i === index);
+      var foc = i === index;
+      c.classList.toggle('f', foc);
+      applyPose(c, foc);
     }
+    syncBg();
   }
 
   function moveTo(next) {
     next = clamp(next, 0, stubs.length - 1);
     if (next === index) return;
     var old = cards[index];
-    if (old) old.classList.remove('f');
+    if (old) { old.classList.remove('f'); applyPose(old, false); }
     index = next;
     var row = Math.floor(index / COLS);
     if (row < firstRow) firstRow = row;
@@ -190,7 +339,8 @@ App.screens.stubs = function () {
   function load() {
     var p = Api.items({
       includeItemTypes: 'Movie', isPlayed: true, recursive: true, sortBy: 'DatePlayed', sortOrder: 'Descending',
-      fields: 'Genres', enableImages: false, enableTotalRecordCount: false
+      fields: 'Genres,ProductionYear,OfficialRating', enableImages: true, imageTypeLimit: 1,
+      enableImageTypes: 'Primary,Backdrop', enableTotalRecordCount: false
     }).then(function (r) {
       if (dead) return;
       var films = ((r && r.Items) || []).map(filmFrom);
@@ -201,8 +351,7 @@ App.screens.stubs = function () {
       undated.sort(function (a, b) { var ta = a.title.toLowerCase(), tb = b.title.toLowerCase(); return ta < tb ? -1 : (ta > tb ? 1 : 0); });
       dated.forEach(function (f, i) { f.serial = i + 1; });
       stubs = dated.slice().reverse().concat(undated);
-      showRecap(recapOf(dated));
-      allTime.textContent = stubs.length + ' all time';
+      showRecap(recapOf(dated), stubs.length);
       if (!stubs.length) { message.textContent = 'No films watched yet. Your first stub is waiting.'; return; }
       message.textContent = '';
       layout();
@@ -223,13 +372,9 @@ App.screens.stubs = function () {
     return true;
   };
 
-  me.destroy = function () { dead = true; };
+  me.destroy = function () { dead = true; clearTimeout(bgTimer); };
 
   me.onShow = function () {
-    var pal = Theme.palette();
-    // the accent as text on cream paper: a light accent is hard to read, so the ink takes over
-    accentInk = luminance(pal.accent) > 0.3 ? INK : pal.accent;
-    accentInkPerf = pal.accent;
     load();
   };
 

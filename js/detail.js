@@ -168,14 +168,14 @@ App.screens.detail = function (params) {
     btnsEl.innerHTML = '';
     buttons = [];
     if (isSeries) {
-      if (nextUp) addButton({ text: 'Play next up', icon: 'play' }, 'next');
-      else if (seasons.length) addButton({ text: 'Play', icon: 'play' }, 'first');
+      if (nextUp) addButton({ text: 'Play next up', icon: 'play' }, 'next').classList.add('primary');
+      else if (seasons.length) addButton({ text: 'Play', icon: 'play' }, 'first').classList.add('primary');
       if (nextUp && seasons.length) addButton({ text: 'Play from the start', icon: 'restart' }, 'first');
     } else if (resumeTicks()) {
-      addButton({ text: 'Resume', icon: 'resume' }, 'resume');
+      addButton({ text: 'Resume', icon: 'resume' }, 'resume').classList.add('primary');
       addButton({ text: 'From the start', icon: 'restart' }, 'start');
     } else {
-      addButton({ text: 'Play', icon: 'play' }, 'start');
+      addButton({ text: 'Play', icon: 'play' }, 'start').classList.add('primary');
     }
     if (!isSeries && item.LocalTrailerCount > 0) addButton({ text: 'Trailer', icon: 'trailer' }, 'trailer');
     var w = addButton({ icon: 'check', round: true }, 'watched');
