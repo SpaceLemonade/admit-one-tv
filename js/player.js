@@ -63,6 +63,9 @@ function makeAvEngine() {
           try { av.close(); } catch (e) { /* nothing was open */ }
           av.open(url);
           av.setDisplayRect(0, 0, 1920, 1080);
+          try { av.setDisplayMethod('PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO'); } catch (e) {
+            try { av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e2) { /* ignore */ }
+          }
           try { av.setSilentSubtitle(true); } catch (e) { /* no built-in subtitles to silence */ }
           if (is4k) { try { av.setStreamingProperty('SET_MODE_4K', 'true'); } catch (e) { /* not a 4K set */ } }
           av.setListener({
