@@ -205,6 +205,7 @@ App.screens.player = function (params) {
   var pauseMark = el('div', 'p-pause');
   pauseMark.appendChild(el('i'));
   pauseMark.appendChild(el('i'));
+  var seekBadge = el('div', 'p-seek-badge');
   var ctl = el('div', 'ctl');
   ctl.appendChild(el('div', 'ctl-top'));
   ctl.appendChild(el('div', 'ctl-bot'));
@@ -212,11 +213,40 @@ App.screens.player = function (params) {
   var subNameEl = el('div', 'ctl-sub');
   var tCur = el('div', 'ctl-t cur', '0:00');
   var tEnd = el('div', 'ctl-t end', '0:00');
+  var tFin = el('div', 'ctl-t fin', '');
   var track = el('div', 'ctl-track');
   var fill = el('i', 'fill');
   var knob = el('i', 'knob');
   track.appendChild(fill);
   track.appendChild(knob);
+
+  /* transport controls row: Restart, -30s, -10s, Play/Pause, +10s, +30s, Skip +5m */
+  var transRow = el('div', 'ctl-trans');
+  function makeTransBtn(cls, icon, label) {
+    var b = el('div', 'btn tbtn ' + cls);
+    if (icon) b.appendChild(el('i', 'ico ' + icon));
+    if (label) b.appendChild(el('span', 'tlbl', label));
+    transRow.appendChild(b);
+    return b;
+  }
+  var tRestart = makeTransBtn('round', 'restart', '');
+  var tRw30 = makeTransBtn('step', 'rw', '30');
+  var tRw10 = makeTransBtn('step', 'rw', '10');
+  var tPlay = makeTransBtn('round primary playbtn', 'pause', '');
+  var tPlayIco = tPlay.querySelector('.ico');
+  var tFf10 = makeTransBtn('step', 'ff', '10');
+  var tFf30 = makeTransBtn('step', 'ff', '30');
+  var tSkip = makeTransBtn('step', 'skipfwd', '5m');
+  var transBtns = [
+    { btn: tRestart, run: function () { flashSeek('Restart'); seekTo(0); } },
+    { btn: tRw30,    run: function () { jumpMs(-30000, '« 30s'); } },
+    { btn: tRw10,    run: function () { jumpMs(-10000, '« 10s'); } },
+    { btn: tPlay,    run: function () { setPaused(!paused); } },
+    { btn: tFf10,    run: function () { jumpMs(10000, '10s »'); } },
+    { btn: tFf30,    run: function () { jumpMs(30000, '30s »'); } },
+    { btn: tSkip,    run: function () { if (hasChan()) advance('skip'); else jumpMs(300000, '5m »'); } }
+  ];
+
   var btnRow = el('div', 'ctl-btns');
   var audioBtn = UI.button({ text: 'Audio', icon: 'audio' });
   var subBtn = UI.button({ text: 'Subtitles', icon: 'cc' });
@@ -228,7 +258,7 @@ App.screens.player = function (params) {
   var skipBtn = UI.button({ text: 'Skip' });
   chanRow.appendChild(prevBtn);
   chanRow.appendChild(skipBtn);
-  [nameEl, subNameEl, tCur, tEnd, track, btnRow, chanRow].forEach(function (n) { ctl.appendChild(n); });
+  [nameEl, subNameEl, tCur, tEnd, tFin, track, transRow, btnRow, chanRow].forEach(function (n) { ctl.appendChild(n); });
   var msg = el('div', 'p-msg');
   var next = el('div', 'p-next');
   var nextImg = el('img');
@@ -244,7 +274,7 @@ App.screens.player = function (params) {
   [nextHead, nextName, nextCount, nextBtns].forEach(function (n) { nextBox.appendChild(n); });
   next.appendChild(nextImg);
   next.appendChild(nextBox);
-  [subsEl, buffering, pauseMark, ctl, msg, next].forEach(function (n) { screen.appendChild(n); });
+  [subsEl, buffering, pauseMark, seekBadge, ctl, msg, next].forEach(function (n) { screen.appendChild(n); });
 
   /* state */
   var engine = null;
@@ -255,7 +285,7 @@ App.screens.player = function (params) {
   var cues = [], cueAt = -1;
   var durationMs = 0, positionMs = 0;
   var paused = false, started = false, ended = false, stoppedSent = false, dead = false, forcedTranscode = false;
-  var controls = false, ctlFocus = 'bar', ctlBtn = 0, hideTimer = null;
+  var controls = false, ctlFocus = 'trans', transIdx = 3, ctlBtn = 0, hideTimer = null, badgeTimer = null;
   var pendingSeek = null, seekTimer = null, seeking = false, lastSeekKey = 0, streak = 0;
   var tickTimer = null, lastReport = 0;
   var nextItem = null, nextTimer = null, nextLeft = 0, nextFocus = 0;
@@ -281,7 +311,7 @@ App.screens.player = function (params) {
     ctlFocus: function () { return ctlFocus; },
     setCtlFocus: function (f) { ctlFocus = f; paintCtl(); },
     showControls: function () { showControls(); },
-    hideControls: function () { clearTimeout(hideTimer); controls = false; ctlFocus = 'bar'; ctl.classList.remove('on'); subsEl.classList.remove('up'); paintCtl(); },
+    hideControls: function () { clearTimeout(hideTimer); controls = false; ctlFocus = 'trans'; transIdx = 3; ctl.classList.remove('on'); subsEl.classList.remove('up'); paintCtl(); },
     seekTo: function (ms) { seekTo(ms); },
     finish: function () { onEnded(); },
     playEpisode: function (ep, finished) { playEpisode(ep, finished); }
@@ -315,10 +345,24 @@ App.screens.player = function (params) {
   function hideControls() {
     if (paused || App.hasOverlay()) return;
     controls = false;
-    ctlFocus = 'bar';
+    ctlFocus = 'trans';
+    transIdx = 3;
     ctl.classList.remove('on');
     subsEl.classList.remove('up');
     paintCtl();
+  }
+  function endsAtText(remMs) {
+    if (!remMs || remMs <= 0) return '';
+    var d = new Date(Date.now() + remMs);
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    return 'Ends at ' + (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+  }
+  function flashSeek(label) {
+    seekBadge.textContent = label;
+    seekBadge.classList.add('on');
+    clearTimeout(badgeTimer);
+    badgeTimer = setTimeout(function () { seekBadge.classList.remove('on'); }, 900);
   }
   function hasPickers() { return ctlButtons().length > 0; }
   function paintCtl() {
@@ -326,15 +370,19 @@ App.screens.player = function (params) {
     var d = durationMs || 1;
     tCur.textContent = Fmt.clock(shown);
     tEnd.textContent = Fmt.clock(durationMs);
+    tFin.textContent = durationMs > 0 ? endsAtText(Math.max(0, durationMs - shown)) : '';
     var pct = clamp(shown / d, 0, 1) * 100;
     fill.style.width = pct + '%';
     knob.style.left = pct + '%';
     track.classList.toggle('f', ctlFocus === 'bar' && controls);
+    tPlayIco.className = 'ico ' + (paused ? 'play' : 'pause');
+    tSkip.querySelector('.tlbl').textContent = hasChan() ? 'Next' : '5m';
+    transBtns.forEach(function (b, i) { b.btn.classList.toggle('f', ctlFocus === 'trans' && transIdx === i && controls); });
     audioBtn.style.display = audioStreams.length > 1 ? '' : 'none';
     subBtn.style.display = subStreams.length ? '' : 'none';
     var btns = ctlButtons();
     btnRow.style.display = btns.length ? '' : 'none';
-    btns.forEach(function (b, i) { b.btn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === i); });
+    btns.forEach(function (b, i) { b.btn.classList.toggle('f', ctlFocus === 'btns' && ctlBtn === i && controls); });
     pauseMark.classList.toggle('on', paused && !ended);
     var chan = hasChan();
     chanRow.style.display = chan ? '' : 'none';
@@ -546,13 +594,25 @@ App.screens.player = function (params) {
   }
 
   /* ---- seeking and pausing ---- */
+  function jumpMs(deltaMs, label) {
+    var base = pendingSeek !== null ? pendingSeek : positionMs;
+    pendingSeek = clamp(base + deltaMs, 0, Math.max(0, durationMs - 1000));
+    if (label) flashSeek(label);
+    showControls(true);
+    clearTimeout(seekTimer);
+    seekTimer = setTimeout(commitSeek, 350);
+  }
   function seekBy(sign) {
     var now = Date.now();
     streak = now - lastSeekKey < 350 ? streak + 1 : 0;
     lastSeekKey = now;
     var step = streak < 4 ? 10000 : (streak < 12 ? 30000 : 60000);
+    var delta = sign * step;
+    var sec = Math.abs(Math.round(delta / 1000));
+    var lbl = delta < 0 ? ('« ' + sec + 's') : (sec + 's »');
     var base = pendingSeek !== null ? pendingSeek : positionMs;
-    pendingSeek = clamp(base + sign * step, 0, Math.max(0, durationMs - 1000));
+    pendingSeek = clamp(base + delta, 0, Math.max(0, durationMs - 1000));
+    flashSeek(lbl);
     showControls(true);
     clearTimeout(seekTimer);
     seekTimer = setTimeout(commitSeek, 450);
@@ -790,7 +850,7 @@ App.screens.player = function (params) {
     if (!ended) sendStop();
     dead = true;
     gen++;
-    clearTimeout(hideTimer); clearTimeout(seekTimer); clearInterval(tickTimer); clearInterval(nextTimer);
+    clearTimeout(hideTimer); clearTimeout(seekTimer); clearTimeout(badgeTimer); clearInterval(tickTimer); clearInterval(nextTimer);
     extras.destroy();
     if (engine) { try { engine.stop(); } catch (e) { /* ignore */ } engine = null; }
     App.busy(false);
@@ -830,29 +890,32 @@ App.screens.player = function (params) {
       case Keys.FF: seekBy(3); break;
       case Keys.RW: seekBy(-3); break;
       case Keys.LEFT:
-        if (controls && ctlFocus === 'btns') { if (ctlBtn > 0) ctlBtn--; showControls(); }
+        if (controls && ctlFocus === 'trans') { if (transIdx > 0) transIdx--; showControls(); }
+        else if (controls && ctlFocus === 'btns') { if (ctlBtn > 0) ctlBtn--; showControls(); }
         else seekBy(-1);
         break;
       case Keys.RIGHT:
-        if (controls && ctlFocus === 'btns') { if (ctlBtn < ctlButtons().length - 1) ctlBtn++; showControls(); }
+        if (controls && ctlFocus === 'trans') { if (transIdx < transBtns.length - 1) transIdx++; showControls(); }
+        else if (controls && ctlFocus === 'btns') { if (ctlBtn < ctlButtons().length - 1) ctlBtn++; showControls(); }
         else seekBy(1);
         break;
       case Keys.UP:
-        if (!controls) showControls();
+        if (!controls) { ctlFocus = 'trans'; transIdx = 3; showControls(); }
+        else if (ctlFocus === 'btns') { ctlFocus = 'trans'; showControls(); }
+        else if (ctlFocus === 'trans') { ctlFocus = 'bar'; showControls(); }
         else if ((ctlFocus === 'bar' || ctlFocus === 'skip') && hasChan()) { ctlFocus = 'chan'; chanBtn = 1; showControls(true); }
         else { ctlFocus = 'bar'; showControls(); }
         break;
       case Keys.DOWN:
-        if (!controls) showControls();
-        else if (hasPickers()) {
-          ctlFocus = 'btns';
-          ctlBtn = 0;
-          showControls();
-        }
+        if (!controls) { ctlFocus = 'trans'; transIdx = 3; showControls(); }
+        else if (ctlFocus === 'bar') { ctlFocus = 'trans'; showControls(); }
+        else if (ctlFocus === 'trans' && hasPickers()) { ctlFocus = 'btns'; ctlBtn = 0; showControls(); }
+        else showControls();
         break;
       case Keys.ENTER:
-        if (controls && ctlFocus === 'btns') { var b = ctlButtons()[ctlBtn]; if (b) b.run(); }
-        else if (!controls && !paused) { setPaused(true); }
+        if (controls && ctlFocus === 'trans') { transBtns[transIdx].run(); }
+        else if (controls && ctlFocus === 'btns') { var b = ctlButtons()[ctlBtn]; if (b) b.run(); }
+        else if (!controls && !paused) { ctlFocus = 'trans'; transIdx = 3; setPaused(true); }
         else setPaused(!paused);
         break;
     }

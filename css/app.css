@@ -772,3 +772,38 @@ body.playing #app { background: transparent; }
 .r-ring.done {
   box-shadow: 0 0 36px rgba(255,255,255,.45), 0 0 28px rgba(var(--accent-rgb), .55);
 }
+
+/* ==== Player Transport Bar & Seek Feedback ==== */
+.ico.pause { -webkit-mask-image: url(../images/icons/pause.png); }
+.ico.rw { -webkit-mask-image: url(../images/icons/osd_rewind.png); }
+.ico.ff { -webkit-mask-image: url(../images/icons/osd_forward.png); }
+.ico.skipfwd { -webkit-mask-image: url(../images/icons/itemNext.png); }
+
+.subs.up { bottom: 360px; }
+.ctl-bot { top: 540px; height: 540px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.72) 42%, rgba(0,0,0,.94)); }
+.ctl-track { top: 822px; }
+.ctl-t { top: 846px; }
+.ctl-t.fin { left: 0; width: 1920px; text-align: center; font-size: 25px; color: var(--muted); pointer-events: none; }
+
+.ctl-trans { position: absolute; left: 0; top: 892px; width: 1920px; text-align: center; white-space: nowrap; font-size: 0; }
+.ctl-trans .tbtn { height: 74px; line-height: 68px; margin: 0 10px; padding: 0 26px; vertical-align: middle; font-size: 26px; font-weight: 700; }
+.ctl-trans .tbtn.round { width: 74px; padding: 0; }
+.ctl-trans .tbtn.playbtn { width: 88px; height: 88px; line-height: 82px; border-radius: 44px; margin: 0 16px; }
+.ctl-trans .tbtn.playbtn .ico { width: 40px; height: 40px; margin: -4px 0 0 0; }
+.ctl-trans .tbtn.step .ico { width: 30px; height: 30px; margin: -4px 8px 0 -4px; }
+.ctl-trans .tbtn .tlbl { vertical-align: middle; letter-spacing: .5px; }
+
+.ctl-btns { left: 0; top: 992px; width: 1920px; text-align: center; }
+.ctl-btns .btn { height: 62px; line-height: 56px; font-size: 25px; padding: 0 26px; margin: 0 9px; }
+
+.ctl.on ~ .p-skip, .ctl.on ~ .p-upnext { -webkit-transform: translate3d(0,-220px,0); transform: translate3d(0,-220px,0); }
+
+.p-seek-badge {
+  position: absolute; left: 50%; top: 455px; min-width: 200px; margin-left: -100px; padding: 16px 32px;
+  border-radius: 40px; text-align: center; font: 400 54px/58px Bebas, sans-serif; letter-spacing: 2px;
+  color: var(--white); background: rgba(18,18,20,.82); border: 2px solid rgba(var(--accent-rgb), .75);
+  box-shadow: 0 14px 40px rgba(0,0,0,.65), 0 0 26px rgba(var(--accent-rgb), .42);
+  opacity: 0; -webkit-transform: scale(.92); transform: scale(.92);
+  transition: opacity .16s, transform .16s; pointer-events: none; z-index: 8;
+}
+.p-seek-badge.on { opacity: 1; -webkit-transform: scale(1); transform: scale(1); }
