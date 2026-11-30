@@ -175,7 +175,8 @@ var Roul = (function () {
 /* ---- the screen ---- */
 TopBar.routes.roulette = { screen: 'roulette' };   // the shuffle pill (js/topbar.js)
 
-App.screens.roulette = function () {
+App.screens.roulette = function (params) {
+  if (params && params.mode) Roul.kept.mode = params.mode;
   var REEL_SIZE = 30, WINNER_SLOT = 25;
   var SLOT = 232, STOP_X = 856;          // posters 208 x 312, 24 apart; the stopping slot's left edge
   var PW = 208, PH = 312;

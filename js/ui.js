@@ -143,15 +143,24 @@ function makeCard() {
   var prog = el('div', 'prog');
   var bar = el('i');
   prog.appendChild(bar);
+  var rem = el('div', 'rem');
   var tick = el('div', 'tick');
   var ring = el('div', 'ring');
-  art.appendChild(ph); art.appendChild(img); art.appendChild(prog); art.appendChild(tick); art.appendChild(ring);
+  art.appendChild(ph); art.appendChild(img); art.appendChild(prog); art.appendChild(rem); art.appendChild(tick); art.appendChild(ring);
   var cap = el('div', 'cap');
   var t = el('b'), s = el('span');
   cap.appendChild(t); cap.appendChild(s);
   c.appendChild(art); c.appendChild(cap);
-  c._img = img; c._ph = ph; c._prog = prog; c._bar = bar; c._tick = tick; c._t = t; c._s = s;
+  c._img = img; c._ph = ph; c._prog = prog; c._bar = bar; c._rem = rem; c._tick = tick; c._t = t; c._s = s;
   return c;
+}
+
+function remText(item) {
+  var ud = item && item.UserData;
+  if (!ud || !ud.PlaybackPositionTicks || !item.RunTimeTicks) return '';
+  var leftMin = Math.round((item.RunTimeTicks - ud.PlaybackPositionTicks) / 600000000);
+  if (leftMin < 1) return '';
+  return leftMin >= 60 ? Math.floor(leftMin / 60) + 'h ' + (leftMin % 60) + 'm left' : leftMin + 'm left';
 }
 
 function fillCard(c, item, kind, x) {
@@ -164,6 +173,9 @@ function fillCard(c, item, kind, x) {
   c._tick.style.display = info.played ? 'block' : 'none';
   c._prog.style.display = info.pct > 0 ? 'block' : 'none';
   if (info.pct > 0) c._bar.style.width = Math.min(100, Math.round(info.pct)) + '%';
+  var rt = info.pct > 0 ? remText(item) : '';
+  c._rem.style.display = rt ? 'block' : 'none';
+  c._rem.textContent = rt;
   c._img.className = '';
   if (info.img) {
     if (c._img.getAttribute('src') !== info.img) c._img.src = info.img;

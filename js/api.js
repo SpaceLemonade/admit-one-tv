@@ -123,6 +123,11 @@ var Api = (function () {
     if (want === 'person') {
       return item.PrimaryImageTag ? imageUrl(item.Id, 'Primary', w, h, item.PrimaryImageTag) : '';
     }
+    if (want === 'logo') {
+      if (tags.Logo) return imageUrl(item.Id, 'Logo', w, h, tags.Logo);
+      if (item.ParentLogoItemId && item.ParentLogoImageTag) return imageUrl(item.ParentLogoItemId, 'Logo', w, h, item.ParentLogoImageTag);
+      return '';
+    }
     if (want === 'poster') {
       if (tags.Primary) return imageUrl(item.Id, 'Primary', w, h, tags.Primary);
       if ((isEp || item.Type === 'Season') && item.SeriesPrimaryImageTag) return imageUrl(item.SeriesId, 'Primary', w, h, item.SeriesPrimaryImageTag);

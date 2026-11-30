@@ -3,13 +3,13 @@
  * hero scrolls away with it and returns when the focus climbs back to the first row. Rows far from
  * the viewport hold no cards (Row.setActive), and genre rows are fetched only when focus gets near. */
 App.screens.home = function () {
-  var ROW_START = 566;     // top of the first row (the hero fills the space above)
+  var ROW_START = 674;     // top of the first row (hero + cinema strip fill the space above)
   var ROW_GAP = 40;
   var FIXED_LINE = 210;    // where the focused row's title sits once the page has scrolled
   var AHEAD = 3;           // genre rows are loaded this many rows before focus reaches them
   var PAGE = 20;           // genre rows page in twenty at a time
   var LIST_FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks';
-  var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb' };
+  var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb,Logo' };
   var BAR = [
     { label: 'Home', act: 'home' }, { label: 'Collections', act: 'collections' }, { label: 'Movies', act: 'movies' },
     { label: 'Shows', act: 'shows' }, { label: 'Search', act: 'search' },
@@ -24,10 +24,11 @@ App.screens.home = function () {
   var me = { el: screen };
 
   var recs = [];            // one per row: { id, title, kind, row, state, load, pick, volatile, hidden, top }
-  var hero = null;          // { item, el parts }
-  var focus = { zone: 'row', bar: 0, hero: 0, rec: null };
+  var hero = null;          // { item, pool, idx, gen, el parts }
+  var cineBtns = [];        // Tonight's Show cinema strip cards
+  var focus = { zone: 'row', bar: 0, hero: 0, cine: 0, rec: null };
   var scrollY = 0;
-  var clockTimer = null;
+  var clockTimer = null, heroTimer = null, previewTimer = null, previewActive = false;
   var pumping = 0, queue = [];
   var dead = false, ready = false;
   var barBtns = [];
@@ -209,6 +210,7 @@ App.screens.home = function () {
     if (y !== scrollY || force) {
       scrollY = y;
       page.style.transform = 'translate3d(0,' + (-y) + 'px,0)';
+      bar.classList.toggle('scrolled', scrollY > 0);
     }
     recs.forEach(function (r) {
       if (r.hidden) { r.row.setActive(false); return; }
@@ -217,33 +219,80 @@ App.screens.home = function () {
     });
   }
 
-  /* ---- hero ---- */
+  /* ---- hero (ClearLogo + Random Library Carousel + True Cross-Fade) ---- */
   function buildHero() {
     var h = el('div', 'hero');
     var art = el('div', 'hero-art');
-    var img = el('img');
-    img.onload = function () { img.className = 'ld'; };
-    art.appendChild(img);
+    var imgA = el('img'), imgB = el('img');
+    art.appendChild(imgA); art.appendChild(imgB);
     h.appendChild(art);
     h.appendChild(el('div', 'hero-fade-l'));
     h.appendChild(el('div', 'hero-fade-b'));
-    h.appendChild(el('div', 'eyebrow', 'NEW TO YOUR LIBRARY'));
+    h.appendChild(el('div', 'eyebrow', 'FROM YOUR LIBRARY'));
+    var copy = el('div', 'h-copy');
+    var lw = el('div', 'h-logo-wrap');
+    var logo = el('img', 'h-logo');
+    lw.appendChild(logo);
     var t = el('div', 'h-title'), m = el('div', 'h-meta'), o = el('div', 'h-ov');
-    h.appendChild(t); h.appendChild(m); h.appendChild(o);
+    copy.appendChild(lw); copy.appendChild(t); copy.appendChild(m); copy.appendChild(o);
+    h.appendChild(copy);
     var btns = el('div', 'h-btns');
     var play = UI.button({ text: 'Play', icon: 'play' });
     play.classList.add('primary');
     var info = UI.button({ text: 'More info' });
-    btns.appendChild(play); btns.appendChild(info);
+    var nextBtn = UI.button({ text: 'Next ›' });
+    nextBtn.classList.add('h-next');
+    btns.appendChild(play); btns.appendChild(info); btns.appendChild(nextBtn);
+    var dots = el('div', 'h-dots');
     h.appendChild(btns);
+    h.appendChild(dots);
     h.style.display = 'none';
     page.insertBefore(h, page.firstChild);
-    return { el: h, img: img, title: t, meta: m, ov: o, play: play, info: info, item: null };
+    return {
+      el: h, imgs: [imgA, imgB], imgSlot: 0, copy: copy, logoWrap: lw, logo: logo,
+      title: t, meta: m, ov: o, play: play, info: info, nextBtn: nextBtn, dots: dots,
+      item: null, pool: [], idx: 0, gen: 0, curSrc: '', swapTimer: null
+    };
   }
 
-  function showHero(item) {
-    hero.item = item;
+  function setHeroBackdrop(url) {
+    if (!hero || !url || url === hero.curSrc) return;
+    hero.curSrc = url;
+    var nextSlot = 1 - hero.imgSlot;
+    var front = hero.imgs[hero.imgSlot];
+    var back = hero.imgs[nextSlot];
+    back.className = '';
+    back.onload = function () {
+      if (!hero || hero.curSrc !== url) return;
+      back.className = 'ld top';
+      front.className = '';
+      hero.imgSlot = nextSlot;
+    };
+    back.src = url;
+  }
+
+  function paintHeroDots() {
+    if (!hero) return;
+    hero.dots.innerHTML = '';
+    if (hero.pool.length < 2) { hero.nextBtn.style.display = 'none'; return; }
+    hero.nextBtn.style.display = '';
+    hero.pool.forEach(function (_, i) {
+      var d = el('i', i === hero.idx ? 'on' : '');
+      hero.dots.appendChild(d);
+    });
+  }
+
+  function applyHeroCopy(item, logoUrl, hasLogo) {
     hero.title.textContent = item.Name.toUpperCase();
+    if (hasLogo && logoUrl) {
+      hero.logo.src = logoUrl;
+      hero.logoWrap.classList.add('on');
+      hero.title.style.display = 'none';
+    } else {
+      hero.logo.removeAttribute('src');
+      hero.logoWrap.classList.remove('on');
+      hero.title.style.display = '';
+    }
     hero.meta.innerHTML = '';
     var parts = [];
     if (item.ProductionYear) parts.push(el('span', '', String(item.ProductionYear)));
@@ -254,9 +303,102 @@ App.screens.home = function () {
       hero.meta.appendChild(p);
     });
     hero.ov.textContent = item.Overview || '';
-    hero.img.src = Api.img(item, 'backdrop', 1400, 788);
     setHeroPlayLabel();
+    paintHeroDots();
     hero.el.style.display = '';
+    hero.copy.classList.remove('fading');
+  }
+
+  function showHero(item, animate) {
+    var first = !hero.item;
+    hero.item = item;
+    previewActive = false;
+    var myGen = ++hero.gen;
+    clearTimeout(hero.swapTimer);
+    setHeroBackdrop(Api.img(item, 'backdrop', 1400, 788));
+
+    // Preload ClearLogo before revealing text so it never flashes text -> logo
+    var logoUrl = Api.img(item, 'logo', 680, 140);
+    var logoReady = new Promise(function (resolve) {
+      if (!logoUrl) { resolve(false); return; }
+      var done = false;
+      var finish = function (ok) { if (!done) { done = true; resolve(ok); } };
+      var pre = new Image();
+      pre.onload = function () { finish(true); };
+      pre.onerror = function () { finish(false); };
+      pre.src = logoUrl;
+      setTimeout(function () { finish(false); }, 600);
+    });
+
+    if (animate && !first) {
+      hero.copy.classList.add('fading');
+      var waitOut = new Promise(function (r) { hero.swapTimer = setTimeout(r, 230); });
+      Promise.all([logoReady, waitOut]).then(function (res) {
+        if (dead || !hero || hero.gen !== myGen) return;
+        applyHeroCopy(item, logoUrl, res[0]);
+      });
+    } else {
+      logoReady.then(function (ok) {
+        if (dead || !hero || hero.gen !== myGen) return;
+        applyHeroCopy(item, logoUrl, ok);
+      });
+    }
+  }
+
+  function stepHero(delta) {
+    if (!hero || hero.pool.length < 2) return;
+    hero.idx = (hero.idx + delta + hero.pool.length) % hero.pool.length;
+    showHero(hero.pool[hero.idx], true);
+  }
+
+  function startCarousel() {
+    clearInterval(heroTimer);
+    heroTimer = setInterval(function () {
+      if (dead || !hero || hero.pool.length < 2 || scrollY > 0 || previewActive || App.hasOverlay()) return;
+      if (focus.zone === 'hero' && focus.hero === 2) return;
+      stepHero(1);
+    }, 10000);
+  }
+
+  function schedulePreview(it) {
+    clearTimeout(previewTimer);
+    if (!it || !hero || !hero.item) return;
+    previewTimer = setTimeout(function () {
+      if (dead || focus.zone !== 'row' || focus.rec !== vis()[0]) return;
+      var bd = Api.img(it, 'backdrop', 1400, 788);
+      if (bd) { previewActive = true; setHeroBackdrop(bd); }
+    }, 320);
+  }
+
+  function clearPreview() {
+    clearTimeout(previewTimer);
+    if (previewActive && hero && hero.item) {
+      previewActive = false;
+      setHeroBackdrop(Api.img(hero.item, 'backdrop', 1400, 788));
+    }
+  }
+
+  /* ---- Tonight's Show: front-and-center cinema feature strip ---- */
+  function buildCinemaStrip() {
+    var strip = el('div', 'cine-strip');
+    var defs = [
+      { title: 'Spin Roulette',  sub: 'Pick a film for tonight', icon: 'shuffle',  run: function () { App.push('roulette', { mode: 'spin' }); } },
+      { title: 'Double Feature', sub: 'Two films + intermission', icon: 'play',    run: function () { App.push('roulette', { mode: 'double' }); } },
+      { title: 'Genre Channels', sub: 'Continuous with bumpers',  icon: 'episodes', run: function () { App.push('roulette', { mode: 'channels' }); } },
+      { title: 'Ticket Stubs',   sub: 'Your watched collection',  icon: 'ticket',   run: function () { App.push('stubs'); } }
+    ];
+    cineBtns = defs.map(function (d) {
+      var card = el('div', 'cine-card');
+      var ic = el('div', 'cc-ico');
+      ic.appendChild(el('i', 'ico ' + d.icon));
+      var tx = el('div', 'cc-txt');
+      tx.appendChild(el('b', '', d.title));
+      tx.appendChild(el('span', '', d.sub));
+      card.appendChild(ic); card.appendChild(tx);
+      strip.appendChild(card);
+      return { el: card, run: d.run };
+    });
+    page.appendChild(strip);
   }
 
   function resumeTicks(item) {
@@ -269,10 +411,19 @@ App.screens.home = function () {
   }
 
   function loadHero() {
-    return Api.items({ includeItemTypes: 'Movie', limit: 24, fields: 'Overview,' + LIST_FIELDS }, '/Items/Latest').then(function (r) {
+    return Api.items({
+      recursive: true, includeItemTypes: 'Movie', sortBy: 'Random', limit: 24,
+      fields: 'Overview,' + LIST_FIELDS, enableImageTypes: 'Backdrop,Logo', imageTypeLimit: 1,
+      enableTotalRecordCount: false
+    }).then(function (r) {
       if (dead) return;
       var pool = itemsOf(r).filter(function (i) { return i.BackdropImageTags && i.BackdropImageTags.length; });
-      if (pool.length) showHero(pool[Math.floor(Math.random() * pool.length)]);
+      hero.pool = pool.slice(0, 6);
+      hero.idx = 0;
+      if (hero.pool.length) {
+        showHero(hero.pool[0], false);
+        startCarousel();
+      }
     }).catch(function () { /* no banner: the rows still work */ });
   }
 
@@ -289,8 +440,12 @@ App.screens.home = function () {
     if (hero) {
       hero.play.classList.toggle('f', focus.zone === 'hero' && focus.hero === 0);
       hero.info.classList.toggle('f', focus.zone === 'hero' && focus.hero === 1);
+      hero.nextBtn.classList.toggle('f', focus.zone === 'hero' && focus.hero === 2);
     }
+    cineBtns.forEach(function (c, i) { c.el.classList.toggle('f', focus.zone === 'cine' && i === focus.cine); });
     recs.forEach(function (r) { r.row.setFocus(focus.zone === 'row' && focus.rec === r); });
+    if (focus.zone === 'row' && focus.rec === vis()[0]) schedulePreview(focus.rec.row.selected());
+    else clearPreview();
     scrollNow();
     ensureLoaded();
   }
@@ -325,20 +480,36 @@ App.screens.home = function () {
       else if (code === Keys.RIGHT && focus.bar < barBtns.length - 1) { focus.bar++; paintFocus(); }
       else if (code === Keys.DOWN) {
         if (heroShown()) focus.zone = 'hero';
+        else if (cineBtns.length) focus.zone = 'cine';
         else if (vis().length) { focus.zone = 'row'; focus.rec = focus.rec || vis()[0]; }
         paintFocus();
       } else if (code === Keys.ENTER) barAct(barBtns[focus.bar]);
       return true;
     }
     if (focus.zone === 'hero') {
-      if (code === Keys.LEFT) { focus.hero = 0; paintFocus(); }
-      else if (code === Keys.RIGHT) { focus.hero = 1; paintFocus(); }
+      var maxHero = hero && hero.pool.length > 1 ? 2 : 1;
+      if (code === Keys.LEFT && focus.hero > 0) { focus.hero--; paintFocus(); }
+      else if (code === Keys.RIGHT && focus.hero < maxHero) { focus.hero++; paintFocus(); }
       else if (code === Keys.UP) { focus.zone = 'bar'; paintFocus(); }
+      else if (code === Keys.DOWN) {
+        if (cineBtns.length) { focus.zone = 'cine'; paintFocus(); }
+        else { v = vis(); if (v.length) { focus.zone = 'row'; focus.rec = v[0]; paintFocus(); } }
+      } else if (code === Keys.ENTER) {
+        if (focus.hero === 0) playItem(hero.item);
+        else if (focus.hero === 1) openItem(hero.item);
+        else stepHero(1);
+      }
+      return true;
+    }
+    if (focus.zone === 'cine') {
+      if (code === Keys.LEFT && focus.cine > 0) { focus.cine--; paintFocus(); }
+      else if (code === Keys.RIGHT && focus.cine < cineBtns.length - 1) { focus.cine++; paintFocus(); }
+      else if (code === Keys.UP) { focus.zone = heroShown() ? 'hero' : 'bar'; paintFocus(); }
       else if (code === Keys.DOWN) {
         v = vis();
         if (v.length) { focus.zone = 'row'; focus.rec = v[0]; paintFocus(); }
       } else if (code === Keys.ENTER) {
-        if (focus.hero === 0) playItem(hero.item); else openItem(hero.item);
+        if (cineBtns[focus.cine]) cineBtns[focus.cine].run();
       }
       return true;
     }
@@ -346,11 +517,12 @@ App.screens.home = function () {
     rec = focus.rec;
     if (!rec) { focus.zone = 'bar'; paintFocus(); return true; }
     v = vis(); i = v.indexOf(rec);
-    if (code === Keys.LEFT) rec.row.move(-1);
-    else if (code === Keys.RIGHT) rec.row.move(1);
+    if (code === Keys.LEFT) { rec.row.move(-1); if (i === 0) schedulePreview(rec.row.selected()); }
+    else if (code === Keys.RIGHT) { rec.row.move(1); if (i === 0) schedulePreview(rec.row.selected()); }
     else if (code === Keys.DOWN) { if (i < v.length - 1) { focus.rec = v[i + 1]; paintFocus(); } }
     else if (code === Keys.UP) {
       if (i > 0) focus.rec = v[i - 1];
+      else if (cineBtns.length) focus.zone = 'cine';
       else focus.zone = heroShown() ? 'hero' : 'bar';
       paintFocus();
     } else if (code === Keys.ENTER) {
@@ -380,12 +552,16 @@ App.screens.home = function () {
   me.destroy = function () {
     dead = true;
     clearInterval(clockTimer);
+    clearInterval(heroTimer);
+    clearTimeout(previewTimer);
+    if (hero) clearTimeout(hero.swapTimer);
     recs.forEach(function (r) { r.row.destroy(); });
   };
 
   me.onShow = function () {
     buildBar();
     hero = buildHero();
+    buildCinemaStrip();
     App.busy(true);
     var views = Api.items({}, '/UserViews').then(function (r) { return itemsOf(r); });
     var ok = function (p) { return p.catch(function () { return []; }); };
