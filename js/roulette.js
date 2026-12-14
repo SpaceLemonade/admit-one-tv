@@ -87,19 +87,31 @@ var Roul = (function () {
     return q;
   }
 
-  /* the pool: random titles with a poster that pass the length filter, up to 30. The first is the
-   * winner; the rest dress the reel. */
-  function pool(genre, max, filmsOnly) {
-    var q = { sortBy: 'Random', limit: max >= 0 ? POOL * 4 : POOL, fields: FIELDS, imageTypeLimit: 1, enableImageTypes: 'Primary',
+  /* the pool: random titles with a poster that pass the length and mood filters, up to 30. The first
+   * is the winner; the rest dress the reel. */
+  function pool(genre, max, filmsOnly, mood) {
+    var effMax = max;
+    var effFilms = !!filmsOnly;
+    if (mood) {
+      if (mood.max >= 0) effMax = effMax >= 0 ? Math.min(effMax, mood.max) : mood.max;
+      if (mood.filmsOnly) effFilms = true;
+    }
+    var q = { sortBy: 'Random', limit: (effMax >= 0 || mood) ? POOL * 4 : POOL, fields: FIELDS, imageTypeLimit: 1, enableImageTypes: 'Primary',
       enableTotalRecordCount: false };
-    genreQuery(genre, q, filmsOnly ? 'Movie' : 'Movie,Series');
+    genreQuery(genre, q, effFilms ? 'Movie' : 'Movie,Series');
+    if (mood) {
+      if (mood.isPlayed === false) q.isPlayed = false;
+      if (mood.years) q.years = mood.years;
+      if (mood.minRating) q.minCommunityRating = mood.minRating;
+      if (mood.genres && !genre) q.genres = mood.genres;
+    }
     return Api.items(q).then(function (r) {
       var out = [];
       itemsOf(r).forEach(function (it) {
         if (out.length >= POOL) return;
-        if (it.Type !== 'Movie' && (filmsOnly || it.Type !== 'Series')) return;
+        if (it.Type !== 'Movie' && (effFilms || it.Type !== 'Series')) return;
         if (!it.ImageTags || !it.ImageTags.Primary) return;
-        if (!fits(it, max)) return;
+        if (!fits(it, effMax)) return;
         out.push(entry(it));
       });
       return out;
@@ -162,7 +174,7 @@ var Roul = (function () {
   }
 
   /* the mode and filters, kept while the app runs */
-  var kept = { mode: 'spin', genre: null, length: 0 };
+  var kept = { mode: 'spin', genre: null, length: 0, mood: null };
 
   return {
     itemsOf: itemsOf, entry: entry, poster: poster, fits: fits, minutes: minutes, directorsOf: directorsOf, toBedtime: toBedtime,
@@ -184,6 +196,16 @@ App.screens.roulette = function (params) {
   var INTERMISSION = 600;
   var LENGTHS = ['Any length', 'Under 90 min', 'Under 2 h', 'Ends by 11 pm'];
   var MODES = [{ act: 'spin', text: 'Spin' }, { act: 'double', text: 'Double feature' }, { act: 'channels', text: 'Channels' }];
+  var MOODS = [
+    { id: null,        text: 'Any mood' },
+    { id: 'quick',     text: 'Quick watch',   max: 99, filmsOnly: true },
+    { id: 'unwatched', text: 'Unwatched',     isPlayed: false },
+    { id: '80s',       text: '80s',           years: '1980,1981,1982,1983,1984,1985,1986,1987,1988,1989', filmsOnly: true },
+    { id: '90s',       text: '90s',           years: '1990,1991,1992,1993,1994,1995,1996,1997,1998,1999', filmsOnly: true },
+    { id: 'top',       text: 'Top rated',     minRating: 7.5, filmsOnly: true },
+    { id: 'date',      text: 'Date night',    genres: 'Comedy,Romance', filmsOnly: true },
+    { id: 'thrills',   text: 'Late-night',    genres: 'Thriller,Horror,Sci-Fi', filmsOnly: true }
+  ];
   var MENU_ROW = 88, MENU_MAX = 656;
 
   var screen = el('div', 'screen roul');
@@ -192,7 +214,7 @@ App.screens.roulette = function (params) {
 
   /* layout */
   var bar = el('div', 'bar');
-  var modesEl = el('div', 'r-modes'), filtersEl = el('div', 'r-filters');
+  var modesEl = el('div', 'r-modes'), filtersEl = el('div', 'r-filters'), moodsEl = el('div', 'r-moods');
   var band = el('div', 'r-band');
   var clip = el('div', 'r-clip');
   var strip = el('div', 'r-strip');
@@ -247,12 +269,12 @@ App.screens.roulette = function (params) {
   prog.appendChild(inter);
 
   var chHost = el('div', 'r-ch');
-  [bar, modesEl, filtersEl, band, clip, fadeL, fadeR, ring, msgEl, hintEl, retryEl, result, pair, chHost, gmenu, prog].forEach(function (n) { screen.appendChild(n); });
+  [bar, modesEl, filtersEl, moodsEl, band, clip, fadeL, fadeR, ring, msgEl, hintEl, retryEl, result, pair, chHost, gmenu, prog].forEach(function (n) { screen.appendChild(n); });
 
   /* state */
   var st = 'idle', stage = '', run = 0;
-  var row = 'pills', pillIndex = 0, btnIndex = 0, barIndex = 0;
-  var pills = [], buttons = [], barBtns = [], barTimer = null;
+  var row = 'pills', pillIndex = 0, moodIndex = 0, btnIndex = 0, barIndex = 0;
+  var pills = [], moodBtns = [], buttons = [], barBtns = [], barTimer = null;
   var wantButtons = false;
   var winner = null, first = null, second = null, reason = '', firsts = [], carry = null;
   var timers = {};
@@ -273,6 +295,7 @@ App.screens.roulette = function (params) {
     var inProg = stage === 'lobby' || stage === 'intermission';
     barBtns.forEach(function (b, i) { b.el.classList.toggle('f', !inProg && !gOpen && row === 'bar' && i === barIndex); });
     pills.forEach(function (p, i) { p.el.classList.toggle('f', !inProg && (gOpen ? p.act === 'genre' : row === 'pills' && i === pillIndex)); });
+    moodBtns.forEach(function (m, i) { m.el.classList.toggle('f', !inProg && !gOpen && row === 'moods' && i === moodIndex); });
     buttons.forEach(function (b, i) { b.el.classList.toggle('f', !inProg && !gOpen && row === 'buttons' && i === btnIndex); });
     if (channels) channels.paint(!inProg && !gOpen && row === 'channels');
     for (var i = 0; i < glist.childNodes.length; i++) glist.childNodes[i].classList.toggle('f', gOpen && i === gIndex);
@@ -302,7 +325,47 @@ App.screens.roulette = function (params) {
       });
     }
     pillIndex = Math.min(pillIndex, pills.length - 1);
+    buildMoods();
     paint();
+  }
+
+  function activeMood() {
+    if (!kept.mood) return null;
+    for (var i = 0; i < MOODS.length; i++) if (MOODS[i].id === kept.mood) return MOODS[i];
+    return null;
+  }
+
+  function hasMoods() { return kept.mode === 'spin' && moodBtns.length > 0; }
+
+  function buildMoods() {
+    moodsEl.innerHTML = '';
+    moodBtns = [];
+    show(moodsEl, kept.mode === 'spin');
+    if (kept.mode !== 'spin') {
+      if (row === 'moods') row = 'pills';
+      return;
+    }
+    var lbl = el('span', 'rm-lbl', 'MOOD');
+    moodsEl.appendChild(lbl);
+    MOODS.forEach(function (m, i) {
+      var b = UI.button({ text: m.text });
+      b.classList.add('rm');
+      if (kept.mood === m.id) b.classList.add('cur');
+      moodsEl.appendChild(b);
+      moodBtns.push({ el: b, mood: m });
+      if (kept.mood === m.id) moodIndex = i;
+    });
+    moodIndex = Math.min(moodIndex, moodBtns.length - 1);
+  }
+
+  function pressMood() {
+    var item = moodBtns[moodIndex];
+    if (!item) return;
+    kept.mood = item.mood.id;
+    wantButtons = true;
+    buildMoods();
+    paint();
+    startSpin();
   }
 
   function modeIndex() { for (var i = 0; i < MODES.length; i++) if (MODES[i].act === kept.mode) return i; return 0; }
@@ -418,9 +481,9 @@ App.screens.roulette = function (params) {
     showMessage('SPINNING…', '');
     if (kept.mode === 'double') { startDouble(); return; }
     var my = run;
-    Roul.pool(kept.genre, Roul.maxFor(kept.length), false).then(function (list) {
+    Roul.pool(kept.genre, Roul.maxFor(kept.length), false, activeMood()).then(function (list) {
       if (my !== run || dead || st !== 'loading') return;
-      if (!list.length) { problem('NOTHING FITS THESE FILTERS', 'Try another genre or length.', false); return; }
+      if (!list.length) { problem('NOTHING FITS THESE FILTERS', 'Try another mood, genre or length.', false); return; }
       winner = list[0];
       spinTo(list, winner, SPIN_LONG, 'single');
     }, function () {
@@ -484,32 +547,35 @@ App.screens.roulette = function (params) {
     paint();
   }
 
-  /* ---- the trailer box: a local trailer, muted and looping, never reported (it's preview chrome) ---- */
+  /* ---- the preview box: crisp 16:9 backdrop still (no heavy background <video> trailer) ---- */
   function loadTrailer() {
     stopTrailer();
     noTrailer.style.display = 'none';
+    var bd = winner ? (Api.img({ Id: winner.id, ImageTags: { Primary: winner.tag } }, 'backdrop', 736, 414) || Roul.poster(winner, 736, 414)) : '';
+    var oldImg = tbox.querySelector('img.r-tstill');
+    if (oldImg && oldImg.parentNode) oldImg.parentNode.removeChild(oldImg);
+    if (!winner) { noTrailer.style.display = ''; return; }
+    // Fetch backdrop tag cleanly if available, falling back to poster
     var my = run, id = winner.id;
-    Roul.trailer(id).then(function (t) {
+    Api.get('/Items/' + id, { query: { fields: '' }, noRedirect: true }).then(function (full) {
       if (my !== run || dead || st !== 'landed') return;
-      if (!t) { noTrailer.style.display = ''; return; }
-      trailerInfo = t;
-      var v = el('video', 'r-tvid');
-      v.muted = true;
-      v.loop = true;
-      v.setAttribute('playsinline', '');
-      // a trailer that can't play says so instead of leaving a black box
-      v.onerror = function () { if (trailerVid === v) { stopTrailer(); noTrailer.style.display = ''; } };
-      v.src = t.url;
-      tbox.appendChild(v);
-      trailerVid = v;
-      var p = v.play();
-      if (p && p.catch) p.catch(function () { /* autoplay refused on a desktop browser */ });
+      var url = Api.img(full, 'backdrop', 736, 414) || Api.img(full, 'wide', 736, 414) || Roul.poster(winner, 736, 414);
+      if (!url) { noTrailer.style.display = ''; return; }
+      var im = el('img', 'r-tvid r-tstill');
+      im.src = url;
+      tbox.appendChild(im);
     }, function () {
-      if (my === run && !dead && st === 'landed') noTrailer.style.display = '';
+      if (my === run && !dead && st === 'landed' && bd) {
+        var im = el('img', 'r-tvid r-tstill');
+        im.src = bd;
+        tbox.appendChild(im);
+      }
     });
   }
 
   function stopTrailer() {
+    var oldImg = tbox.querySelector('img.r-tstill');
+    if (oldImg && oldImg.parentNode) oldImg.parentNode.removeChild(oldImg);
     var v = trailerVid, t = trailerInfo;
     trailerVid = null; trailerInfo = null;
     if (v) {
@@ -1019,12 +1085,19 @@ App.screens.roulette = function (params) {
       else if (code === Keys.UP) row = 'bar';
       else if (code === Keys.DOWN) {
         if (st === 'channels') { if (channels && channels.focusable()) { row = 'channels'; channels.enter(); } }
+        else if (hasMoods()) row = 'moods';
         else if (hasButtons()) row = 'buttons';
       } else if (code === Keys.ENTER) { pressPill(); return true; }
+    } else if (row === 'moods') {
+      if (code === Keys.LEFT && moodIndex > 0) moodIndex--;
+      else if (code === Keys.RIGHT && moodIndex < moodBtns.length - 1) moodIndex++;
+      else if (code === Keys.UP) row = 'pills';
+      else if (code === Keys.DOWN && hasButtons()) row = 'buttons';
+      else if (code === Keys.ENTER) { pressMood(); return true; }
     } else if (row === 'buttons') {
       if (code === Keys.LEFT && btnIndex > 0) btnIndex--;
       else if (code === Keys.RIGHT && btnIndex < buttons.length - 1) btnIndex++;
-      else if (code === Keys.UP) row = 'pills';
+      else if (code === Keys.UP) row = hasMoods() ? 'moods' : 'pills';
       else if (code === Keys.ENTER) { pressButton(); return true; }
     }
     paint();

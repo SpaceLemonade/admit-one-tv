@@ -354,7 +354,7 @@ App.screens.home = function () {
   function startCarousel() {
     clearInterval(heroTimer);
     heroTimer = setInterval(function () {
-      if (dead || !hero || hero.pool.length < 2 || scrollY > 0 || previewActive || App.hasOverlay()) return;
+      if (dead || !hero || hero.pool.length < 2 || scrollY > 0 || previewActive || App.hasOverlay() || screen.classList.contains('hid')) return;
       if (focus.zone === 'hero' && focus.hero === 2) return;
       stepHero(1);
     }, 10000);

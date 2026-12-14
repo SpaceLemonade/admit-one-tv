@@ -1,7 +1,130 @@
-/* Channels (rules: "Channels"): each genre is a channel. Picking one plays its films and shows back to
- * back, without coming back to the menu, until Back. ChannelSession holds the channel's order and the
- * steps handed to the player (its `queue` hook, js/player.js); it lives while the app runs, so "Last on"
- * survives leaving Roulette. ChannelsView is the Channels mode of the Roulette page. */
+/* Live Simulated Channels: each genre acts like a 24/7 broadcast TV channel synced to wall-clock
+ * time. A deterministic daily schedule (seeded by channel name + today's date) maps the current
+ * clock time to an exact "On Air Now" film, live elapsed offset, remaining time, progress bar, and
+ * "Up Next" film — zero background server CPU required. Selecting a channel tunes straight into
+ * the live timestamp and queues the rest of the broadcast lineup. */
+
+var LiveGuide = (function () {
+  var cache = {}; // channelKey -> { day, items }
+
+  function dayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function hashStr(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul ? Math.imul(h, 16777619) : ((h * 16777619) | 0);
+    }
+    return h >>> 0;
+  }
+
+  function seededShuffle(arr, seed) {
+    var out = arr.slice();
+    var s = seed >>> 0;
+    for (var i = out.length - 1; i > 0; i--) {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = Math.imul ? Math.imul(s ^ (s >>> 15), 1 | s) : (((s ^ (s >>> 15)) * (1 | s)) | 0);
+      t = (t + (Math.imul ? Math.imul(t ^ (t >>> 7), 61 | t) : (((t ^ (t >>> 7)) * (61 | t)) | 0))) ^ t;
+      var r = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      var j = Math.floor(r * (i + 1));
+      var tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  function formatLeft(sec) {
+    var m = Math.max(1, Math.ceil(sec / 60));
+    if (m >= 60) {
+      var h = Math.floor(m / 60), rem = m % 60;
+      return rem ? (h + 'h ' + rem + 'm left') : (h + 'h left');
+    }
+    return m + 'm left';
+  }
+
+  function formatClock(dateObj) {
+    var h = dateObj.getHours(), m = dateObj.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+  }
+
+  function channelKey(genre) {
+    return (genre.id || genre.name || 'ch') + '|' + dayKey();
+  }
+
+  /* Fetch & cache today's deterministic broadcast lineup for a genre channel */
+  function loadLineup(genre) {
+    var key = channelKey(genre);
+    if (cache[key]) return Promise.resolve(cache[key]);
+    var q = Roul.genreQuery(genre, {
+      limit: 120,
+      sortBy: 'SortName',
+      sortOrder: 'Ascending',
+      fields: 'RunTimeTicks,ProductionYear,OfficialRating',
+      imageTypeLimit: 1,
+      enableImageTypes: 'Primary,Backdrop,Thumb',
+      enableUserData: false,
+      enableTotalRecordCount: false
+    }, 'Movie');
+    return Api.items(q).then(function (r) {
+      var list = Roul.itemsOf(r).filter(function (it) {
+        return it.Type === 'Movie' && it.RunTimeTicks && it.RunTimeTicks > 6000000000;
+      });
+      if (!list.length) return [];
+      var ordered = seededShuffle(list, hashStr(key));
+      cache[key] = ordered;
+      return ordered;
+    });
+  }
+
+  /* Compute what is ON AIR right now on a lineup */
+  function onAir(lineup) {
+    if (!lineup || !lineup.length) return null;
+    var totalSec = 0;
+    var durs = lineup.map(function (it) {
+      var s = Math.max(60, Math.round(it.RunTimeTicks / 10000000));
+      totalSec += s;
+      return s;
+    });
+    if (totalSec <= 0) return null;
+    var now = new Date();
+    var secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    var cursor = secOfDay % totalSec;
+    var idx = 0;
+    while (idx < lineup.length - 1 && cursor >= durs[idx]) {
+      cursor -= durs[idx];
+      idx++;
+    }
+    var cur = lineup[idx];
+    var dur = durs[idx];
+    var rem = Math.max(0, dur - cursor);
+    var nextIdx = (idx + 1) % lineup.length;
+    var nextStart = new Date(now.getTime() + rem * 1000);
+    return {
+      index: idx,
+      item: cur,
+      offsetSec: cursor,
+      offsetTicks: cursor * 10000000,
+      durationSec: dur,
+      remainingSec: rem,
+      leftText: formatLeft(rem),
+      pct: Math.min(100, Math.max(0, (cursor / dur) * 100)),
+      nextItem: lineup[nextIdx],
+      nextAtText: formatClock(nextStart),
+      lineup: lineup
+    };
+  }
+
+  return {
+    loadLineup: loadLineup,
+    onAir: onAir,
+    formatLeft: formatLeft
+  };
+})();
+
 var ChannelSession = (function () {
   var TRIES = 10, MAX_EPISODES = 3;
   var s = null;
@@ -11,7 +134,7 @@ var ChannelSession = (function () {
   }
   reset();
 
-  /* the genre's films and shows (300 at most): unwatched shuffled, then watched shuffled */
+  /* Fallback draw for non-movie genres (shows only) */
   function draw(genre) {
     var q = Roul.genreQuery(genre, { limit: 300, enableImages: false, enableTotalRecordCount: false, fields: '' }, 'Movie,Series');
     return Api.items(q).then(function (r) {
@@ -27,11 +150,9 @@ var ChannelSession = (function () {
 
   function epLabel(ep) { return [ep.SeriesName, Fmt.episodeNo(ep)].filter(Boolean).join(Fmt.SEP) || ep.Name || ''; }
 
-  /* a title's steps: a film from the start with the bumper; a show one to three episodes from its
-   * next up (else its first), no bumper. Rejects on a network failure; [] when it has nothing. */
   function blockFor(title) {
     if (title.type === 'Movie') {
-      return Promise.resolve([{ itemId: title.id, startTicks: 0, bumper: true, titleId: title.id, label: title.name }]);
+      return Promise.resolve([{ itemId: title.id, startTicks: 0, bumper: false, titleId: title.id, label: title.name }]);
     }
     var eps = Api.get('/Shows/' + title.id + '/Episodes', { query: { fields: 'RunTimeTicks' } });
     var next = Api.items({ seriesId: title.id, limit: 1, enableTotalRecordCount: false }, '/Shows/NextUp').catch(function () { return null; });
@@ -48,8 +169,6 @@ var ChannelSession = (function () {
     });
   }
 
-  /* the next title's steps: walk the order (drawn again, fresh, when it runs out); a title with nothing
-   * to play is passed over, ten at most. Resolves { steps, error } */
   function nextBlock(genre) {
     var tries = 0, netFail = false;
     var step = function () {
@@ -65,8 +184,6 @@ var ChannelSession = (function () {
     return step();
   }
 
-  /* fetch the next block onto the end of the queue (once at a time); an empty one ends the channel
-   * after what is playing */
   function fetchBlock() {
     if (s.fetching) return s.fetching;
     var my = s.run, genre = s.genre;
@@ -80,7 +197,6 @@ var ChannelSession = (function () {
     return s.fetching;
   }
 
-  /* play steps[i]: remember it for "Last on", and when it is the last queued fetch the next block */
   function handOut(i, noBumper) {
     s.pos = i;
     var st = s.steps[i];
@@ -111,8 +227,30 @@ var ChannelSession = (function () {
     active: function () { return s.active; },
     takeNote: function () { var n = s.note; s.note = ''; return n; },
 
-    /* a channel starts: a fresh order, its first block played straight away. Rejects with
-     * { kind: 'network' | 'nothing' } */
+    /* Tune in live: starts the currently airing film at its exact live broadcast timestamp,
+     * followed seamlessly by the rest of today's scheduled lineup. */
+    beginLive: function (genre, air) {
+      var keepRun = s.run + 1;
+      reset();
+      s.run = keepRun;
+      s.genre = genre;
+      s.active = true;
+      var lineup = air.lineup;
+      var n = lineup.length;
+      s.steps = [];
+      for (var k = 0; k < Math.min(n, 24); k++) {
+        var it = lineup[(air.index + k) % n];
+        s.steps.push({
+          itemId: it.Id,
+          startTicks: k === 0 ? air.offsetTicks : 0,
+          bumper: false,
+          titleId: it.Id,
+          label: it.Name || ''
+        });
+      }
+      return Promise.resolve(handOut(0));
+    },
+
     begin: function (genre) {
       var keepRun = s.run + 1;
       reset();
@@ -127,7 +265,6 @@ var ChannelSession = (function () {
       });
     },
 
-    /* Carry on: the last title again from its saved place (no bumper), then the same order */
     carryOn: function () {
       var last = s.last;
       if (!last || !s.genre) return Promise.resolve(null);
@@ -142,7 +279,6 @@ var ChannelSession = (function () {
       }, function () { s.active = false; throw { kind: 'network' }; });
     },
 
-    /* the player's queue hooks */
     next: function () {
       if (!s.active) return Promise.resolve(null);
       if (s.pos + 1 < s.steps.length) return Promise.resolve(handOut(s.pos + 1));
@@ -155,7 +291,6 @@ var ChannelSession = (function () {
         return null;
       });
     },
-    /* on to the channel's next title (a show's remaining episodes passed over) */
     skip: function () {
       if (!s.active) return Promise.resolve(null);
       var i = titleStart(s.pos + 1, 1);
@@ -168,7 +303,6 @@ var ChannelSession = (function () {
         return j >= 0 ? handOut(j) : null;
       });
     },
-    /* back to the title before this one, from its start (its bumper passed over) */
     back: function () {
       if (!s.active) return Promise.resolve(null);
       var i = titleStart(s.pos - 1, -1);
@@ -176,7 +310,6 @@ var ChannelSession = (function () {
     },
     canBack: function () { return s.active && titleStart(s.pos - 1, -1) >= 0; },
 
-    /* the player was left: the channel stops (its genre and last title are kept for Carry on) */
     leave: function () {
       s.active = false;
       s.fetching = null;
@@ -186,11 +319,10 @@ var ChannelSession = (function () {
   return api;
 })();
 
-/* The Channels mode: the hint, "Last on <genre>: <title>" with Carry on watching, and a grid of the
- * genres, five across (280 x 420 mosaics, 352 apart across and 536 down). hooks: play(params),
- * busy(), up() (focus leaves the view upwards). */
+/* The Channels mode: simulated 24/7 Live TV guide — 3-column wide broadcast cards showing what's
+ * ON AIR right now, live progress bar, time remaining, and Up Next. */
 function ChannelsView(host, hooks) {
-  var COLS = 5, TW = 352, TH = 536, LEFT = 116;
+  var COLS = 3, TW = 588, TH = 344, LEFT = 96;
   var wrap = el('div', 'ch');
   var hint = el('div', 'ch-hint');
   var lastRow = el('div', 'ch-last');
@@ -206,10 +338,11 @@ function ChannelsView(host, hooks) {
   [hint, lastRow, view, msg].forEach(function (n) { wrap.appendChild(n); });
   host.appendChild(wrap);
 
-  var HINT = 'Pick a channel: its films and shows play one after another, unwatched first.';
+  var HINT = 'On air now — pick any channel to tune in live.';
   var genres = null, tiles = [], gi = 0, zone = 'grid', focused = false;
   var playing = false, alive = true, shown = false, loadingGenres = false;
-  var mosaicQueue = [], mosaicBusy = 0, mosaicDone = {};
+  var schedQueue = [], schedBusy = 0, schedDone = {};
+  var tickTimer = null;
 
   function hasLast() { return !!(ChannelSession.last() && ChannelSession.genre() && !ChannelSession.active()); }
 
@@ -221,67 +354,120 @@ function ChannelsView(host, hooks) {
     if (!on && zone === 'carry') zone = 'grid';
   }
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
   function build() {
     gridEl.innerHTML = '';
     tiles = [];
-    mosaicDone = {};
-    mosaicQueue = [];
+    schedDone = {};
+    schedQueue = [];
     genres.forEach(function (g, i) {
-      var t = el('div', 'ch-tile');
+      var t = el('div', 'ch-tile ch-live');
       t.style.transform = 'translate3d(' + (LEFT + (i % COLS) * TW) + 'px,' + (Math.floor(i / COLS) * TH) + 'px,0)';
+      t.style.webkitTransform = 'translate3d(' + (LEFT + (i % COLS) * TW) + 'px,' + (Math.floor(i / COLS) * TH) + 'px,0)';
+
       var art = el('div', 'ch-art');
-      var imgs = [];
-      for (var k = 0; k < 4; k++) {
-        var im = el('img');
-        im.onload = function () { this.className = 'ld'; };
-        art.appendChild(im);
-        imgs.push(im);
-      }
+      var img = el('img', 'ch-still');
+      img.onload = function () { this.className = 'ch-still ld'; };
+      art.appendChild(img);
+      art.appendChild(el('div', 'ch-scrim'));
+
+      var topBar = el('div', 'ch-top');
+      topBar.appendChild(el('span', 'ch-num', 'CH ' + pad2(i + 1) + ' · ' + g.name.toUpperCase()));
+      var livePill = el('span', 'ch-pill', '● LIVE');
+      topBar.appendChild(livePill);
+      art.appendChild(topBar);
+
+      var info = el('div', 'ch-info');
+      var nowEl = el('div', 'ch-now', 'Tuning…');
+      var metaEl = el('div', 'ch-meta', '');
+      var nextEl = el('div', 'ch-next', '');
+      info.appendChild(nowEl);
+      info.appendChild(metaEl);
+      info.appendChild(nextEl);
+      art.appendChild(info);
+
+      var bar = el('div', 'ch-bar');
+      var fill = el('div', 'ch-fill');
+      bar.appendChild(fill);
+      art.appendChild(bar);
+
       t.appendChild(art);
-      t.appendChild(el('div', 'ch-name', g.name));
-      t.appendChild(el('div', 'ch-kind', 'Channel'));
       gridEl.appendChild(t);
-      tiles.push({ el: t, imgs: imgs, g: g });
+      tiles.push({ el: t, img: img, nowEl: nowEl, metaEl: metaEl, nextEl: nextEl, fill: fill, g: g, lineup: null, curId: '' });
     });
     gi = Math.min(gi, Math.max(0, tiles.length - 1));
   }
 
-  /* four small posters for each tile, for the rows at and just below the focus */
-  function wantMosaics() {
-    var r = Math.floor(gi / COLS);
-    for (var i = r * COLS; i < Math.min(tiles.length, (r + 2) * COLS); i++) {
-      if (!mosaicDone[i]) { mosaicDone[i] = true; mosaicQueue.push(i); }
+  function paintTileAir(t) {
+    if (!t.lineup || !t.lineup.length) return;
+    var air = LiveGuide.onAir(t.lineup);
+    if (!air) return;
+    t.nowEl.textContent = air.item.Name || 'On Air';
+    var yr = air.item.ProductionYear ? (air.item.ProductionYear + '  ·  ') : '';
+    t.metaEl.textContent = yr + air.leftText;
+    if (air.nextItem && air.nextItem.Id !== air.item.Id) {
+      t.nextEl.textContent = 'Up next ' + air.nextAtText + ' · ' + air.nextItem.Name;
+    } else {
+      t.nextEl.textContent = '';
     }
-    pumpMosaics();
+    t.fill.style.width = air.pct.toFixed(1) + '%';
+    if (t.curId !== air.item.Id) {
+      t.curId = air.item.Id;
+      var pic = Api.img(air.item, 'wide', 560, 315) || Api.img(air.item, 'backdrop', 560, 315) || Api.img(air.item, 'poster', 560, 315);
+      if (pic) {
+        t.img.className = 'ch-still';
+        t.img.src = pic;
+      }
+    }
   }
 
-  function pumpMosaics() {
-    while (alive && shown && mosaicBusy < 2 && mosaicQueue.length) {
+  function refreshAllVisible() {
+    if (!alive || !shown) return;
+    tiles.forEach(function (t) { if (t.lineup) paintTileAir(t); });
+  }
+
+  function wantSchedules() {
+    var r = Math.floor(gi / COLS);
+    for (var i = Math.max(0, (r - 1) * COLS); i < Math.min(tiles.length, (r + 3) * COLS); i++) {
+      if (!schedDone[i]) { schedDone[i] = true; schedQueue.push(i); }
+    }
+    pumpSchedules();
+  }
+
+  function pumpSchedules() {
+    while (alive && shown && schedBusy < 3 && schedQueue.length) {
       (function (i) {
-        mosaicBusy++;
+        schedBusy++;
         var t = tiles[i];
-        var q = Roul.genreQuery(t.g, { limit: 4, sortBy: 'Random', imageTypeLimit: 1, enableImageTypes: 'Primary', imageTypes: 'Primary',
-          enableUserData: false, enableTotalRecordCount: false, fields: '' }, 'Movie,Series');
-        Api.items(q).then(function (r) {
-          mosaicBusy--;
+        LiveGuide.loadLineup(t.g).then(function (lineup) {
+          schedBusy--;
           if (!alive) return;
-          var urls = Roul.itemsOf(r).map(function (it) { return Roul.poster(Roul.entry(it), 140, 210); }).filter(Boolean);
-          // four posters, repeated when the genre has fewer
-          if (urls.length) t.imgs.forEach(function (im, k) { im.src = urls[k % urls.length]; });
-          pumpMosaics();
+          t.lineup = lineup;
+          if (lineup.length) {
+            paintTileAir(t);
+          } else {
+            t.nowEl.textContent = t.g.name;
+            t.metaEl.textContent = 'Series channel · Ready to play';
+            t.nextEl.textContent = '';
+            t.fill.style.width = '0%';
+          }
+          pumpSchedules();
         }, function () {
-          mosaicBusy--;
+          schedBusy--;
           if (!alive) return;
-          mosaicDone[i] = false;   // asked again when the focus comes back near it
-          pumpMosaics();
+          schedDone[i] = false;
+          pumpSchedules();
         });
-      })(mosaicQueue.shift());
+      })(schedQueue.shift());
     }
   }
 
   function scroll() {
     var r = zone === 'grid' ? Math.floor(gi / COLS) : 0;
-    gridEl.style.transform = 'translate3d(0,' + (-r * TH) + 'px,0)';
+    var y = -r * TH;
+    gridEl.style.transform = 'translate3d(0,' + y + 'px,0)';
+    gridEl.style.webkitTransform = 'translate3d(0,' + y + 'px,0)';
   }
 
   function paint(on) {
@@ -293,7 +479,7 @@ function ChannelsView(host, hooks) {
   function loadGenres() {
     if (genres || loadingGenres) return;
     loadingGenres = true;
-    msg.textContent = 'Loading channels…';
+    msg.textContent = 'Tuning channels…';
     Roul.genres().then(function (list) {
       loadingGenres = false;
       if (!alive) return;
@@ -301,7 +487,7 @@ function ChannelsView(host, hooks) {
       msg.textContent = list.length ? '' : 'No genres on this server, so no channels.';
       build();
       scroll();
-      if (shown) wantMosaics();
+      if (shown) wantSchedules();
       paint();
     }, function () {
       loadingGenres = false;
@@ -331,6 +517,10 @@ function ChannelsView(host, hooks) {
     var t = tiles[gi];
     if (!t || playing || hooks.busy()) return;
     hint.textContent = HINT;
+    if (t.lineup && t.lineup.length) {
+      var air = LiveGuide.onAir(t.lineup);
+      if (air) { start(ChannelSession.beginLive(t.g, air)); return; }
+    }
     start(ChannelSession.begin(t.g));
   }
 
@@ -341,21 +531,27 @@ function ChannelsView(host, hooks) {
       hint.textContent = HINT;
       updateLast();
       loadGenres();
-      if (genres) { scroll(); wantMosaics(); }
+      if (genres) { scroll(); wantSchedules(); refreshAllVisible(); }
+      clearInterval(tickTimer);
+      tickTimer = setInterval(refreshAllVisible, 15000);
       paint();
     },
-    hide: function () { shown = false; wrap.style.display = 'none'; },
+    hide: function () {
+      shown = false;
+      clearInterval(tickTimer);
+      wrap.style.display = 'none';
+    },
     focusable: function () { return hasLast() || tiles.length > 0; },
     enter: function () { zone = hasLast() ? 'carry' : 'grid'; scroll(); paint(true); },
     paint: paint,
     playing: function () { return playing; },
-    /* back from the channel's player: the channel stops and the page offers to carry on */
     back: function () {
       playing = false;
       var note = ChannelSession.takeNote();
       ChannelSession.leave();
       hint.textContent = note === 'lost' ? "The channel stopped: couldn't reach the library." : HINT;
       updateLast();
+      refreshAllVisible();
       zone = hasLast() ? 'carry' : 'grid';
       scroll();
       paint(true);
@@ -376,14 +572,15 @@ function ChannelsView(host, hooks) {
           else if (hasLast()) zone = 'carry';
           else { paint(false); hooks.up(); return; }
         } else if (code === Keys.ENTER) { pick(); return; }
-        wantMosaics();
+        wantSchedules();
       }
       scroll();
       paint();
     },
     destroy: function () {
       alive = false;
-      mosaicQueue = [];
+      clearInterval(tickTimer);
+      schedQueue = [];
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
     }
   };
