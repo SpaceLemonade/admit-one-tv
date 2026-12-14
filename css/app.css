@@ -1231,3 +1231,150 @@ body.playing #app { background: transparent; }
   position: absolute; left: 96px; bottom: 84px; display: flex; align-items: center;
 }
 .pw-foot .btn { margin-right: 22px; }
+
+
+/* ============================================================================
+ * Softened & Decluttered Cinema UI Pass (Samsung TV)
+ * 1. Frosted-glass badges with status dots (Explore & Live Channels)
+ * 2. Softer focus rings & rounder corners (14-18px)
+ * 3. Quieter poster shelves (secondary metadata & +Request reveal on focus)
+ * 4. Lighter top bar (round Search icon + calmer inactive pills)
+ * 5. Slimmer, calmer Home "Tonight's Show" strip
+ * ============================================================================ */
+
+/* ---- 4. Lighter Top Bar + Round Search Icon ---- */
+.ico.search {
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><circle cx='15.5' cy='15.5' r='9.5' fill='none' stroke='white' stroke-width='3.6'/><path d='M22.5 22.5L31 31' stroke='white' stroke-width='3.8' stroke-linecap='round'/></svg>");
+}
+.bar {
+  background: linear-gradient(to bottom, rgba(14,14,16,.62) 0%, rgba(14,14,16,.18) 65%, rgba(0,0,0,0) 100%);
+}
+.bar .btn {
+  opacity: .66; border-radius: 36px; border: 2px solid transparent;
+  transition: opacity .16s ease, background .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.bar .btn.cur {
+  opacity: 1; background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.12); color: var(--white);
+}
+.bar .btn.f {
+  opacity: 1; background: rgba(255,255,255,.16); color: var(--white);
+  border-color: rgba(255,255,255,.88);
+  box-shadow: 0 8px 24px rgba(0,0,0,.45), 0 0 22px rgba(var(--accent-rgb), .38);
+}
+.bar .clock { opacity: .78; font-weight: 500; }
+
+/* ---- 2. Softer Focus Rings & Rounder Corners ---- */
+.card .art, .card .art img, .card .ring { border-radius: 14px; }
+.card .art {
+  box-shadow: 0 8px 22px rgba(0,0,0,.38);
+  border: 1px solid rgba(255,255,255,.07);
+}
+.card .ring {
+  box-shadow: 0 0 0 2.5px rgba(255,255,255,.92), 0 18px 40px rgba(0,0,0,.62), 0 0 28px rgba(var(--accent-rgb), .45);
+}
+.row.rf .card.f .art { -webkit-transform: scale(1.1); transform: scale(1.1); }
+.card .tick {
+  width: 34px; height: 34px; border-radius: 17px; right: 10px; top: 10px;
+  background: rgba(14,14,18,.82); border: 1.5px solid var(--accent);
+}
+.card .tick::after { left: 5px; top: 5px; width: 21px; height: 21px; background: var(--accent); }
+
+/* ---- 3. Quieter Poster Shelves (Home & Explore) ---- */
+.row-title { font-size: 29px; font-weight: 600; opacity: .62; }
+.srow-title { font-size: 28px; font-weight: 600; opacity: .64; transition: opacity .16s ease, color .16s ease; }
+.srow.on .srow-title { opacity: 1; color: var(--white); }
+
+.scard-art {
+  border-radius: 15px; border: 1.5px solid rgba(255,255,255,.08);
+  box-shadow: 0 8px 20px rgba(0,0,0,.38);
+}
+.scard.f { -webkit-transform: scale(1.055); transform: scale(1.055); }
+.scard.f .scard-art {
+  border-color: rgba(255,255,255,.9);
+  box-shadow: 0 16px 36px rgba(0,0,0,.65), 0 0 26px rgba(var(--accent-rgb), .45);
+}
+.scard-name { opacity: .78; font-weight: 500; transition: opacity .15s ease, color .15s ease; }
+.scard-sub { opacity: 0; transition: opacity .15s ease; }
+.scard-type { opacity: 0; transition: opacity .15s ease; }
+.scard.f .scard-name { opacity: 1; font-weight: 600; color: var(--white); }
+.scard.f .scard-sub { opacity: 1; }
+.scard.f .scard-type { opacity: .9; }
+
+/* ---- 1. Frosted-Glass Badges with Status Dots (Explore & Live Channels) ---- */
+.scard-badge {
+  left: 10px; top: 10px; padding: 4px 10px 4px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; letter-spacing: .5px;
+  background: rgba(12,12,16,.80); border: 1px solid rgba(255,255,255,.15); color: #eceee2;
+  display: inline-flex; align-items: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,.45);
+}
+.scard-badge::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px;
+}
+.scard-badge.st-avail { background: rgba(12,12,16,.82); color: #e8f5ee; border-color: rgba(52,211,153,.35); }
+.scard-badge.st-avail::before { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,.8); }
+.scard-badge.st-part { background: rgba(12,12,16,.82); color: #e6f0fc; border-color: rgba(96,165,250,.35); }
+.scard-badge.st-part::before { background: #60a5fa; box-shadow: 0 0 8px rgba(96,165,250,.8); }
+.scard-badge.st-proc, .scard-badge.st-pend {
+  background: rgba(12,12,16,.82); color: #faf6eb; border-color: rgba(var(--accent-rgb), .42);
+}
+.scard-badge.st-proc::before, .scard-badge.st-pend::before {
+  background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), .85);
+}
+.scard-badge.st-add {
+  opacity: 0; background: rgba(12,12,16,.86); color: var(--white); border-color: rgba(255,255,255,.26);
+  transition: opacity .15s ease;
+}
+.scard-badge.st-add::before { background: var(--accent); }
+.scard.f .scard-badge.st-add { opacity: 1; }
+
+/* Frosted-glass Live Channels badges & softer card frame */
+.ch-tile.ch-live .ch-art {
+  border-radius: 18px; border: 1.5px solid rgba(255,255,255,.09);
+}
+.ch-tile.f .ch-art {
+  border-color: rgba(255,255,255,.9);
+  box-shadow: 0 18px 42px rgba(0,0,0,.68), 0 0 28px rgba(var(--accent-rgb), .44);
+}
+.ch-num {
+  border-radius: 999px; padding: 6px 16px;
+  background: rgba(12,12,16,.82); border: 1px solid rgba(255,255,255,.16);
+  border-left: 4px solid var(--accent);
+}
+.ch-pill {
+  border-radius: 999px; padding: 6px 14px;
+  background: rgba(12,12,16,.84); border: 1px solid rgba(239,68,68,.55);
+  color: #fca5a5; box-shadow: 0 4px 12px rgba(0,0,0,.45);
+}
+
+/* ---- 5. Slimmer, Calmer Home Cinema Strip ---- */
+.cine-strip { top: 572px; height: 66px; }
+.cine-card {
+  height: 62px; padding: 0 22px 0 14px; border-radius: 31px;
+  background: rgba(18,18,22,.46); border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+.cine-card .cc-ico { width: 38px; height: 38px; border-radius: 19px; margin-right: 14px; }
+.cine-card .cc-txt b { font-size: 21px; font-weight: 600; line-height: 24px; opacity: .9; }
+.cine-card .cc-txt span { font-size: 16px; line-height: 19px; opacity: .72; }
+.cine-card.f {
+  -webkit-transform: scale(1.035); transform: scale(1.035);
+  background: rgba(14,14,18,.92); border: 2px solid rgba(255,255,255,.92);
+  box-shadow: 0 12px 28px rgba(0,0,0,.62), 0 0 24px rgba(var(--accent-rgb), .48);
+}
+.cine-card.f .cc-ico { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cine-card.f .cc-txt b { color: #ffffff; opacity: 1; font-weight: 700; }
+.cine-card.f .cc-txt span { color: var(--text); opacity: .92; }
+
+/* Softer Explore drive gauge & search bar */
+.drive-gauge {
+  border-radius: 16px; background: rgba(18,18,22,.56); border: 1px solid rgba(255,255,255,.10);
+  box-shadow: 0 6px 20px rgba(0,0,0,.28);
+}
+.ex-field {
+  border-radius: 16px; border: 2px solid rgba(255,255,255,.14); background: rgba(18,18,22,.62);
+}
+.ex-field.f {
+  border-color: rgba(255,255,255,.88); box-shadow: 0 0 22px rgba(var(--accent-rgb), .35);
+}
+.ex-field input { height: 66px; line-height: 66px; }
