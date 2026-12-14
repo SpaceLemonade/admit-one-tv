@@ -649,6 +649,24 @@ App.screens.player = function (params) {
   }
 
   /* ---- the end of a film or an episode ---- */
+  function leaveWithPostWatch(finishedItem) {
+    if (typeof Seerr === 'undefined' || !finishedItem || params.trailer) { leave(); return; }
+    var lookupId = (finishedItem.Type === 'Episode' && finishedItem.SeriesId) ? finishedItem.SeriesId : finishedItem.Id;
+    var mediaType = finishedItem.Type === 'Episode' ? 'tv' : 'movie';
+    var title = (finishedItem.Type === 'Episode' && finishedItem.SeriesName) ? finishedItem.SeriesName : finishedItem.Name;
+    var bd = Api.img(finishedItem, 'backdrop', 1920, 1080);
+    leave();
+    Api.get('/Items/' + lookupId, { query: { fields: 'ProviderIds' }, noRedirect: true }).then(function (full) {
+      var pids = (full && full.ProviderIds) || {};
+      var tmdbId = pids.Tmdb || pids.tmdb;
+      if (!tmdbId) return;
+      Seerr.init().then(function (ok) {
+        if (!ok) return;
+        App.push('postwatch', { title: title, mediaType: mediaType, tmdbId: tmdbId, backdrop: bd });
+      });
+    }, function () { /* stay on previous screen */ });
+  }
+
   function onEnded() {
     if (dead || ended) return;
     ended = true;
@@ -658,14 +676,16 @@ App.screens.player = function (params) {
     sendStop();
     noteStop(true);
     if (params.queue) { advance('next'); return; }
-    if (params.trailer || item.Type !== 'Episode' || !item.SeriesId) { leave(); return; }
+    if (params.trailer) { leave(); return; }
+    if (item.Type !== 'Episode' || !item.SeriesId) { leaveWithPostWatch(item); return; }
     Api.get('/Shows/' + item.SeriesId + '/Episodes', {
       query: { startItemId: item.Id, limit: 2, fields: 'RunTimeTicks', imageTypeLimit: 1, enableImageTypes: 'Primary,Thumb,Backdrop' }
     }).then(function (r) {
       var list = (r && r.Items) || [];
       var after = null;
       list.forEach(function (e, i) { if (list[i - 1] && list[i - 1].Id === item.Id) after = e; });
-      if (!after || dead) { leave(); return; }
+      if (dead) return;
+      if (!after) { leaveWithPostWatch(item); return; }
       showNext(after);
     }, function () { leave(); });
   }

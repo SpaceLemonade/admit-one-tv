@@ -12,7 +12,7 @@ App.screens.home = function () {
   var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb,Logo' };
   var BAR = [
     { label: 'Home', act: 'home' }, { label: 'Collections', act: 'collections' }, { label: 'Movies', act: 'movies' },
-    { label: 'Shows', act: 'shows' }, { label: 'Search', act: 'search' },
+    { label: 'Shows', act: 'shows' }, { label: 'Explore', act: 'explore' }, { label: 'Search', act: 'search' },
     { icon: 'shuffle', act: 'roulette', round: true }
   ];
 

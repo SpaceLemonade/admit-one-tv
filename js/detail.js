@@ -5,7 +5,7 @@ App.screens.detail = function (params) {
   var ROWS_TOP = 700;      // first row's title line
   var ROW_GAP = 40;
   var FIXED_LINE = 190;
-  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount';
+  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount,ProviderIds';
   var LIST_FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks,ChildCount,Overview';
   var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb' };
 
@@ -69,6 +69,7 @@ App.screens.detail = function (params) {
       App.busy(false);
       if (dead || !item) return;
       paintAll();
+      loadDiscoverSimilar();
     }, function (err) {
       App.busy(false);
       if (dead) return;
@@ -127,6 +128,23 @@ App.screens.detail = function (params) {
     rows.push(rec);
     page.appendChild(rec.row.el);
     return rec;
+  }
+
+  function loadDiscoverSimilar() {
+    if (typeof Seerr === 'undefined' || typeof SeerrRow === 'undefined') return;
+    var pids = (item && item.ProviderIds) || {};
+    var tmdbId = pids.Tmdb || pids.tmdb;
+    if (!tmdbId) return;
+    Seerr.recommendations(isSeries ? 'tv' : 'movie', tmdbId).then(function (list) {
+      if (dead || !list || !list.length) return;
+      var srow = new SeerrRow({ title: 'Discover similar · Request via Seerr', items: list });
+      srow.el.classList.add('d-srow');
+      var rec = { id: 'seerr_similar', hidden: false, row: srow };
+      rows.push(rec);
+      page.appendChild(srow.el);
+      relayout();
+      paintFocus();
+    }, function () { /* Seerr unreachable or unconfigured: skip quietly */ });
   }
 
   /* ---- drawing ---- */
@@ -285,6 +303,11 @@ App.screens.detail = function (params) {
   }
 
   function onCard(rec, it) {
+    if (rec.id === 'seerr_similar') {
+      var idx = rec.row.index;
+      Seerr.openModal(it, { onRequested: function () { rec.row.refreshBadge(idx); } });
+      return;
+    }
     if (rec.id === 'cast') App.toast('Coming soon', 1800);
     else if (rec.id === 'seasons') chooseSeason(it);
     else if (rec.id === 'nextup' || rec.id === 'episodes') play(it.Id, it.UserData && it.UserData.PlaybackPositionTicks || 0);
