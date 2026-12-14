@@ -5,7 +5,7 @@ App.screens.detail = function (params) {
   var ROWS_TOP = 700;      // first row's title line
   var ROW_GAP = 40;
   var FIXED_LINE = 190;
-  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount,ProviderIds';
+  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount,ProviderIds,MediaStreams';
   var LIST_FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks,ChildCount,Overview';
   var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb' };
 
@@ -132,6 +132,12 @@ App.screens.detail = function (params) {
 
   function loadDiscoverSimilar() {
     if (typeof Seerr === 'undefined' || typeof SeerrRow === 'undefined') return;
+    Seerr.init().then(function () {
+      if (!dead && !isSeries && canOffer4kUpgrade() && !buttons.some(function (b) { return b.act === 'upgrade4k'; })) {
+        buildButtons();
+        paintFocus();
+      }
+    });
     var pids = (item && item.ProviderIds) || {};
     var tmdbId = pids.Tmdb || pids.tmdb;
     if (!tmdbId) return;
@@ -196,6 +202,7 @@ App.screens.detail = function (params) {
       addButton({ text: 'Play', icon: 'play' }, 'start').classList.add('primary');
     }
     if (!isSeries && item.LocalTrailerCount > 0) addButton({ text: 'Trailer', icon: 'trailer' }, 'trailer');
+    if (!isSeries && canOffer4kUpgrade()) addButton({ text: 'Upgrade to 4K', icon: 'plus' }, 'upgrade4k');
     var w = addButton({ icon: 'check', round: true }, 'watched');
     if (ud().Played) w.classList.add('on');
     var h = addButton({ icon: 'heart', round: true }, 'fav');
@@ -275,6 +282,17 @@ App.screens.detail = function (params) {
     return 0;
   }
 
+  function canOffer4kUpgrade() {
+    if (typeof Seerr === 'undefined' || !Seerr.canUpgrade4k || !Seerr.canUpgrade4k()) return false;
+    var pids = (item && item.ProviderIds) || {};
+    if (!pids.Tmdb && !pids.tmdb) return false;
+    var streams = (item && item.MediaStreams) || [];
+    for (var i = 0; i < streams.length; i++) {
+      if (streams[i].Type === 'Video' && (streams[i].Width || 0) >= 3000) return false;
+    }
+    return true;
+  }
+
   function doButton(b) {
     switch (b.act) {
       case 'resume': play(item.Id, resumeTicks()); break;
@@ -286,6 +304,18 @@ App.screens.detail = function (params) {
           if (list && list[0]) App.push('player', { itemId: list[0].Id, startTicks: 0, trailer: true });
           else App.toast('There is no trailer for this one.');
         }, function (err) { App.toast(Api.friendly(err)); });
+        break;
+      case 'upgrade4k':
+        (function () {
+          var pids = (item && item.ProviderIds) || {};
+          var tmdbId = pids.Tmdb || pids.tmdb;
+          if (!tmdbId) return;
+          App.wait(Seerr.upgradeTo4k(tmdbId)).then(function () {
+            App.toast('Switched "' + item.Name + '" to 4K Samsung Direct Play — searching Radarr!', 3800);
+          }, function (err) {
+            App.toast((err && err.message) || 'Could not start 4K upgrade.', 3600);
+          });
+        })();
         break;
       case 'watched': toggle('/UserPlayedItems/', 'Played', 'watched'); break;
       case 'fav': toggle('/UserFavoriteItems/', 'IsFavorite', 'fav'); break;

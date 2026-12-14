@@ -547,35 +547,62 @@ App.screens.roulette = function (params) {
     paint();
   }
 
-  /* ---- the preview box: crisp 16:9 backdrop still (no heavy background <video> trailer) ---- */
+  /* ---- full-width bottom cinema hero backdrop + ClearLogo (matches Home hero) ---- */
+  function clearHeroCard() {
+    var old = tbox.querySelector('.r-hcard');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    titleEl.innerHTML = '';
+    titleEl.classList.remove('has-logo');
+  }
+
   function loadTrailer() {
     stopTrailer();
     noTrailer.style.display = 'none';
-    var bd = winner ? (Api.img({ Id: winner.id, ImageTags: { Primary: winner.tag } }, 'backdrop', 736, 414) || Roul.poster(winner, 736, 414)) : '';
-    var oldImg = tbox.querySelector('img.r-tstill');
-    if (oldImg && oldImg.parentNode) oldImg.parentNode.removeChild(oldImg);
-    if (!winner) { noTrailer.style.display = ''; return; }
-    // Fetch backdrop tag cleanly if available, falling back to poster
-    var my = run, id = winner.id;
-    Api.get('/Items/' + id, { query: { fields: '' }, noRedirect: true }).then(function (full) {
+    if (!winner) return;
+    var my = run, id = winner.id, w = winner;
+    Api.get('/Items/' + id, { query: { fields: 'Genres,OfficialRating,ProductionYear,RunTimeTicks' }, noRedirect: true }).then(function (full) {
       if (my !== run || dead || st !== 'landed') return;
-      var url = Api.img(full, 'backdrop', 736, 414) || Api.img(full, 'wide', 736, 414) || Roul.poster(winner, 736, 414);
-      if (!url) { noTrailer.style.display = ''; return; }
-      var im = el('img', 'r-tvid r-tstill');
-      im.src = url;
-      tbox.appendChild(im);
+      clearHeroCard();
+      var card = el('div', 'r-hcard');
+      var bdUrl = Api.img(full, 'backdrop', 1400, 788) || Api.img(full, 'wide', 1400, 788) || Roul.poster(w, 1280, 720);
+      if (bdUrl) {
+        var im = el('img', 'r-hbd');
+        im.onload = function () { im.className = 'r-hbd ld'; };
+        im.src = bdUrl;
+        card.appendChild(im);
+      }
+      card.appendChild(el('div', 'r-hscrim'));
+      var kicker = el('div', 'r-hkicker', activeMood() ? ('MOOD · ' + activeMood().text.toUpperCase()) : "TONIGHT'S PICK");
+      card.appendChild(kicker);
+      tbox.appendChild(card);
+
+      // Show real ClearLogo in titleEl if available, else bold Bebas title
+      var logoUrl = Api.img(full, 'logo', 560, 110);
+      if (logoUrl) {
+        var lg = el('img', 'r-tlogo');
+        lg.onload = function () { lg.className = 'r-tlogo ld'; };
+        lg.onerror = function () {
+          titleEl.classList.remove('has-logo');
+          titleEl.textContent = (w.name || '').toUpperCase();
+        };
+        lg.src = logoUrl;
+        titleEl.innerHTML = '';
+        titleEl.classList.add('has-logo');
+        titleEl.appendChild(lg);
+      } else {
+        titleEl.classList.remove('has-logo');
+        titleEl.textContent = (w.name || '').toUpperCase();
+      }
     }, function () {
-      if (my === run && !dead && st === 'landed' && bd) {
-        var im = el('img', 'r-tvid r-tstill');
-        im.src = bd;
-        tbox.appendChild(im);
+      if (my === run && !dead && st === 'landed') {
+        clearHeroCard();
+        titleEl.textContent = (w.name || '').toUpperCase();
       }
     });
   }
 
   function stopTrailer() {
-    var oldImg = tbox.querySelector('img.r-tstill');
-    if (oldImg && oldImg.parentNode) oldImg.parentNode.removeChild(oldImg);
+    clearHeroCard();
     var v = trailerVid, t = trailerInfo;
     trailerVid = null; trailerInfo = null;
     if (v) {

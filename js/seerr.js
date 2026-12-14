@@ -9,8 +9,9 @@
 var Seerr = (function () {
   var CACHE_KEY = 'admitone.seerr';
   var TIMEOUT = 12000;
-  var cfg = { url: '', apiKey: '', loaded: false };
+  var cfg = { url: '', apiKey: '', radarrKey: '', loaded: false };
   var storageCache = { data: null, at: 0 };
+  var radarrCache = null;
 
   function loadLocal() {
     try {
@@ -19,13 +20,23 @@ var Seerr = (function () {
         var o = JSON.parse(raw);
         if (o && o.url) cfg.url = o.url;
         if (o && o.apiKey) cfg.apiKey = o.apiKey;
+        if (o && o.radarrKey) cfg.radarrKey = o.radarrKey;
       }
     } catch (e) { /* ignore */ }
   }
   loadLocal();
 
   function saveLocal() {
-    Api.lsSet(CACHE_KEY, JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey }));
+    Api.lsSet(CACHE_KEY, JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey, radarrKey: cfg.radarrKey }));
+  }
+
+  function deriveRadarrUrl() {
+    var srv = (Api.state && Api.state.server) || '';
+    if (!srv) return '';
+    // Radarr is not exposed on public Funnel
+    if (/^https:\/\//i.test(srv) && !/:\d+$/.test(srv)) return '';
+    if (/:8096(\/|$)/.test(srv)) return srv.replace(/:8096(\/|$)/, ':7878$1').replace(/\/+$/, '');
+    return srv.replace(/:\d+$/, '').replace(/\/+$/, '') + ':7878';
   }
 
   function deriveUrl() {
@@ -40,13 +51,14 @@ var Seerr = (function () {
   }
 
   function init() {
-    if (cfg.loaded && cfg.apiKey) return Promise.resolve(true);
+    if (cfg.loaded && cfg.apiKey && cfg.radarrKey) return Promise.resolve(true);
     return Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true })
       .then(function (rec) {
         cfg.loaded = true;
         var p = (rec && rec.CustomPrefs) || {};
         if (p.seerrKey) cfg.apiKey = p.seerrKey;
         if (p.seerrUrl) cfg.url = p.seerrUrl;
+        if (p.radarrKey) cfg.radarrKey = p.radarrKey;
         saveLocal();
         return !!cfg.apiKey;
       }, function () {
@@ -119,11 +131,11 @@ var Seerr = (function () {
   }
 
   function statusMeta(status) {
-    // Seerr MediaStatus: 1=UNKNOWN, 2=PENDING, 3=PROCESSING, 4=PARTIALLY_AVAILABLE, 5=AVAILABLE
+    // Seerr MediaStatus: 1=UNKNOWN, 2=PENDING, 3=PROCESSING (requested/in Radarr/Sonarr), 4=PARTIALLY_AVAILABLE, 5=AVAILABLE
     if (status === 5) return { text: 'In Library', cls: 'st-avail' };
     if (status === 4) return { text: 'Partial', cls: 'st-part' };
-    if (status === 3) return { text: 'Downloading', cls: 'st-proc' };
-    if (status === 2) return { text: 'Requested', cls: 'st-pend' };
+    if (status === 3) return { text: 'Requested', cls: 'st-proc' };
+    if (status === 2) return { text: 'Pending', cls: 'st-pend' };
     return null;
   }
 
@@ -238,8 +250,94 @@ var Seerr = (function () {
     return listNorm('/' + mediaType + '/' + tmdbId + '/recommendations?page=1', mediaType);
   }
 
-  function requestMovie(tmdbId) {
-    return req('POST', '/request', { mediaType: 'movie', mediaId: Number(tmdbId) });
+  function radarrInfo() {
+    if (radarrCache) return Promise.resolve(radarrCache);
+    return req('GET', '/service/radarr').then(function (list) {
+      var srv = (Array.isArray(list) && list.length) ? (list.filter(function (s) { return s.isDefault; })[0] || list[0]) : null;
+      if (!srv) return null;
+      return req('GET', '/service/radarr/' + srv.id).then(function (det) {
+        var profs = (det && det.profiles) || [];
+        var p4k = null;
+        for (var i = 0; i < profs.length; i++) {
+          if (/4k|2160/i.test(profs[i].name || '')) { p4k = profs[i]; break; }
+        }
+        radarrCache = {
+          serverId: srv.id,
+          rootFolder: (det && det.server && det.server.activeDirectory) || '/data/media/movies',
+          defaultProfileId: (det && det.server && det.server.activeProfileId) || 4,
+          profile4kId: p4k ? p4k.id : null,
+          profile4kName: p4k ? p4k.name : ''
+        };
+        return radarrCache;
+      });
+    }, function () { return null; });
+  }
+
+  function requestMovie(tmdbId, profileId, serverId, rootFolder) {
+    var body = { mediaType: 'movie', mediaId: Number(tmdbId) };
+    if (profileId) body.profileId = Number(profileId);
+    if (serverId !== undefined && serverId !== null) body.serverId = Number(serverId);
+    if (rootFolder) body.rootFolder = rootFolder;
+    return req('POST', '/request', body);
+  }
+
+  function radarrReq(method, path, body) {
+    return init().then(function () {
+      var base = deriveRadarrUrl();
+      if (!base) return Promise.reject({ kind: 'config', message: 'Radarr is only reachable on your home network or Tailscale.' });
+      if (!cfg.radarrKey) return Promise.reject({ kind: 'config', message: 'Radarr key not configured.' });
+      return new Promise(function (resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        xhr.open(method, base + '/api/v3' + path, true);
+        xhr.timeout = TIMEOUT;
+        xhr.setRequestHeader('X-Api-Key', cfg.radarrKey);
+        xhr.setRequestHeader('Accept', 'application/json');
+        var payload = null;
+        if (body !== undefined) {
+          xhr.setRequestHeader('Content-Type', 'application/json');
+          payload = JSON.stringify(body);
+        }
+        xhr.onload = function () {
+          var s = xhr.status;
+          if (s >= 200 && s < 300) {
+            if (!xhr.responseText) { resolve(null); return; }
+            try { resolve(JSON.parse(xhr.responseText)); }
+            catch (e) { reject({ kind: 'data', status: s, message: 'Unexpected Radarr response.' }); }
+          } else {
+            reject({ kind: 'http', status: s, message: 'Radarr error (' + s + ')' });
+          }
+        };
+        xhr.onerror = function () { reject({ kind: 'network', status: 0, message: "Can't reach Radarr at " + base }); };
+        xhr.ontimeout = function () { reject({ kind: 'timeout', status: 0, message: 'Radarr took too long to answer.' }); };
+        xhr.send(payload);
+      });
+    });
+  }
+
+  function canUpgrade4k() {
+    return !!(cfg.radarrKey && deriveRadarrUrl());
+  }
+
+  function upgradeTo4k(tmdbId) {
+    return radarrInfo().then(function (ri) {
+      var p4k = ri && ri.profile4kId;
+      if (!p4k) return Promise.reject({ kind: 'config', message: '4K Samsung Direct Play profile not found in Radarr.' });
+      return radarrReq('GET', '/movie?tmdbId=' + encodeURIComponent(tmdbId)).then(function (list) {
+        var m = Array.isArray(list) && list.length ? list[0] : null;
+        if (!m || !m.id) return Promise.reject({ kind: 'notfound', message: 'Movie not found in Radarr.' });
+        var already = (m.qualityProfileId === p4k);
+        var saveP = already ? Promise.resolve(m) : (function () {
+          m.qualityProfileId = p4k;
+          m.monitored = true;
+          return radarrReq('PUT', '/movie/' + m.id, m);
+        })();
+        return saveP.then(function () {
+          return radarrReq('POST', '/command', { name: 'MoviesSearch', movieIds: [m.id] }).then(function () {
+            return { title: m.title || '', already4k: already };
+          });
+        });
+      });
+    });
   }
 
   function requestTv(tmdbId, seasons) {
@@ -295,6 +393,7 @@ var Seerr = (function () {
 
     var dead = false;
     var detailData = null;
+    var radarrData = radarrCache;
     var seasonList = [];     // [{ num, name, epCount, selected, existing }]
     var btns = [];           // [{ el, run }]
     var zone = 'actions';    // 'seasons' | 'actions'
@@ -361,16 +460,60 @@ var Seerr = (function () {
         });
       }
 
+      if (item.mediaType === 'movie' && st === 5 && canUpgrade4k() && radarrData && radarrData.profile4kId) {
+        var upBtn = UI.button({ text: 'Upgrade to 4K', icon: 'plus' });
+        actionsEl.appendChild(upBtn);
+        btns.push({
+          el: upBtn,
+          run: function () {
+            if (requesting) return;
+            requesting = true;
+            UI.setLabel(upBtn, 'Searching 4K…');
+            upgradeTo4k(item.tmdbId).then(function () {
+              requesting = false;
+              App.toast('Searching Radarr for a 4K copy of "' + item.title + '"!', 3600);
+              close();
+            }, function (err) {
+              requesting = false;
+              UI.setLabel(upBtn, 'Upgrade to 4K');
+              App.toast((err && err.message) || '4K upgrade failed.', 3600);
+            });
+          }
+        });
+      }
+
       var canRequest = (item.mediaType === 'tv') ? (st !== 5) : (st !== 5 && st !== 3 && st !== 2);
       if (canRequest) {
-        var reqLabel = item.mediaType === 'tv' ? 'Request Selected Seasons' : 'Request Movie';
-        var reqBtn = UI.button({ text: reqLabel, icon: 'plus' });
-        if (!btns.length) reqBtn.classList.add('primary');
-        actionsEl.appendChild(reqBtn);
-        btns.push({
-          el: reqBtn,
-          run: function () { doRequest(reqBtn); }
-        });
+        if (item.mediaType === 'tv') {
+          var reqTvBtn = UI.button({ text: 'Request Selected Seasons', icon: 'plus' });
+          if (!btns.length) reqTvBtn.classList.add('primary');
+          actionsEl.appendChild(reqTvBtn);
+          btns.push({
+            el: reqTvBtn,
+            run: function () { doRequest(reqTvBtn, null); }
+          });
+        } else {
+          var has4k = !!(radarrData && radarrData.profile4kId);
+          var req1080 = UI.button({ text: has4k ? 'Request 1080p' : 'Request Movie', icon: 'plus' });
+          if (!btns.length) req1080.classList.add('primary');
+          actionsEl.appendChild(req1080);
+          btns.push({
+            el: req1080,
+            run: function () {
+              doRequest(req1080, has4k ? { profileId: radarrData.defaultProfileId, serverId: radarrData.serverId, rootFolder: radarrData.rootFolder, label: '1080p' } : null);
+            }
+          });
+          if (has4k) {
+            var req4k = UI.button({ text: 'Request 4K', icon: 'plus' });
+            actionsEl.appendChild(req4k);
+            btns.push({
+              el: req4k,
+              run: function () {
+                doRequest(req4k, { profileId: radarrData.profile4kId, serverId: radarrData.serverId, rootFolder: radarrData.rootFolder, label: '4K' });
+              }
+            });
+          }
+        }
       }
 
       var closeBtn = UI.button({ text: 'Close' });
@@ -407,8 +550,9 @@ var Seerr = (function () {
       });
     }
 
-    function doRequest(btn) {
+    function doRequest(btn, qualityOpt) {
       if (requesting) return;
+      var origLabel = btn.querySelector('span') ? btn.querySelector('span').textContent : 'Request';
       var p;
       if (item.mediaType === 'tv') {
         var chosen = seasonList.filter(function (s) { return s.selected && !s.existing; }).map(function (s) { return s.num; });
@@ -422,21 +566,24 @@ var Seerr = (function () {
       } else {
         requesting = true;
         UI.setLabel(btn, 'Requesting…');
-        p = requestMovie(item.tmdbId);
+        p = qualityOpt
+          ? requestMovie(item.tmdbId, qualityOpt.profileId, qualityOpt.serverId, qualityOpt.rootFolder)
+          : requestMovie(item.tmdbId);
       }
       p.then(function () {
         requesting = false;
-        item.status = 2;
+        item.status = 3;
         if (detailData) {
           detailData.mediaInfo = detailData.mediaInfo || {};
-          detailData.mediaInfo.status = 2;
+          detailData.mediaInfo.status = 3;
         }
-        App.toast('Requested "' + item.title + '" — added to Radarr/Sonarr!', 3400);
+        var tag = (qualityOpt && qualityOpt.label) ? (' (' + qualityOpt.label + ')') : '';
+        App.toast('Requested "' + item.title + '"' + tag + ' — added to Radarr/Sonarr!', 3400);
         if (opts.onRequested) opts.onRequested(item);
         close();
       }, function (err) {
         requesting = false;
-        UI.setLabel(btn, item.mediaType === 'tv' ? 'Request Selected Seasons' : 'Request Movie');
+        UI.setLabel(btn, origLabel);
         App.toast((err && err.message) || 'Request failed.', 3600);
       });
     }
@@ -486,6 +633,14 @@ var Seerr = (function () {
       driveNote.className = 'sm-drive ' + s.level;
     });
 
+    if (item.mediaType === 'movie' && !radarrData) {
+      radarrInfo().then(function (ri) {
+        if (dead || !ri) return;
+        radarrData = ri;
+        buildActions();
+      });
+    }
+
     details(item.mediaType, item.tmdbId).then(function (d) {
       if (dead || !d) return;
       detailData = d;
@@ -517,6 +672,8 @@ var Seerr = (function () {
     recommendations: recommendations,
     requestMovie: requestMovie,
     requestTv: requestTv,
+    canUpgrade4k: canUpgrade4k,
+    upgradeTo4k: upgradeTo4k,
     storage: storage,
     statusMeta: statusMeta,
     buildStorageBar: buildStorageBar,
