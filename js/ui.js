@@ -51,6 +51,94 @@ var Fmt = {
     if (ud.PlayedPercentage > 0) return ud.PlayedPercentage;
     if (ud.PlaybackPositionTicks > 0 && item.RunTimeTicks) return ud.PlaybackPositionTicks * 100 / item.RunTimeTicks;
     return 0;
+  },
+  quality: function (source, isTranscode, audioIndex) {
+    if (!source) return null;
+    if (source.MediaSources && source.MediaSources.length) source = source.MediaSources[0];
+    var streams = source.MediaStreams || [];
+    if (!streams.length) return null;
+    var video = null, audioStream = null, firstAudio = null, i, s;
+    var wantAudio = (audioIndex !== undefined && audioIndex !== null && audioIndex >= 0)
+      ? audioIndex
+      : (source.DefaultAudioStreamIndex !== undefined && source.DefaultAudioStreamIndex !== null && source.DefaultAudioStreamIndex >= 0 ? source.DefaultAudioStreamIndex : -1);
+    for (i = 0; i < streams.length; i++) {
+      s = streams[i];
+      if (!video && s.Type === 'Video') video = s;
+      else if (s.Type === 'Audio') {
+        if (!firstAudio) firstAudio = s;
+        if (wantAudio >= 0 && s.Index === wantAudio) audioStream = s;
+      }
+    }
+    if (!video) return null;
+    if (!audioStream) audioStream = firstAudio;
+
+    var w = video.Width || 0, h = video.Height || 0;
+    var res = '';
+    if (w > 0 || h > 0) {
+      if (h >= 1600 || w >= 3000) res = '4K';
+      else if (h >= 900 || w >= 1800) res = '1080p';
+      else if (h >= 600 || w >= 1200) res = '720p';
+      else res = 'SD';
+    }
+
+    var vrt = String(video.VideoRangeType || '').toUpperCase();
+    var vr = String(video.VideoRange || '').toUpperCase();
+    var hdr = '';
+    if (vrt && vrt !== 'SDR') {
+      if (vrt.indexOf('DOVI') >= 0 || vrt.indexOf('DOLBY') >= 0) hdr = 'Dolby Vision';
+      else if (vrt.indexOf('HDR10PLUS') >= 0 || vrt.indexOf('HDR10+') >= 0) hdr = 'HDR10+';
+      else if (vrt.indexOf('HDR10') >= 0) hdr = 'HDR10';
+      else if (vrt.indexOf('HLG') >= 0) hdr = 'HLG';
+      else if (vrt.indexOf('HDR') >= 0) hdr = 'HDR';
+    } else if (vr && vr !== 'SDR') {
+      if (vr.indexOf('DOVI') >= 0 || vr.indexOf('DOLBY') >= 0) hdr = 'Dolby Vision';
+      else if (vr.indexOf('HDR') >= 0) hdr = 'HDR';
+    }
+
+    var CODEC_MAP = {
+      hevc: 'HEVC', h265: 'HEVC', x265: 'HEVC',
+      h264: 'H.264', avc: 'H.264', avc1: 'H.264', x264: 'H.264',
+      av1: 'AV1', vp9: 'VP9', vp8: 'VP8', vc1: 'VC-1',
+      mpeg2video: 'MPEG2', mpeg2: 'MPEG2', mpeg4: 'MPEG4'
+    };
+    var rawCodec = String(video.Codec || '').toLowerCase();
+    var codec = rawCodec ? (CODEC_MAP[rawCodec] || rawCodec.toUpperCase()) : '';
+
+    var audio = '';
+    if (audioStream) {
+      var prof = String(audioStream.Profile || '').toLowerCase();
+      var ch = audioStream.Channels || 0;
+      var layout = String(audioStream.ChannelLayout || '').toLowerCase();
+      if (prof.indexOf('atmos') >= 0) audio = 'Atmos';
+      else if (ch >= 8 || layout.indexOf('7.1') >= 0) audio = '7.1';
+      else if (ch >= 6 || layout.indexOf('5.1') >= 0) audio = '5.1';
+      else if (ch === 2 || layout === 'stereo' || layout === '2.0') audio = 'Stereo';
+      else if (ch === 1 || layout === 'mono') audio = 'Mono';
+      else if (ch > 2) audio = ch + 'ch';
+    }
+
+    var parts = [];
+    var videoHead = [res, hdr].filter(Boolean).join(' ');
+    if (videoHead) parts.push(videoHead);
+    if (codec) parts.push(codec);
+    if (audio) parts.push(audio);
+
+    var mode = '';
+    if (isTranscode === true) mode = 'Transcode';
+    else if (isTranscode === false) mode = 'Direct Play';
+    if (mode) parts.push(mode);
+
+    if (!parts.length) return null;
+    return {
+      res: res,
+      hdr: hdr,
+      codec: codec,
+      audio: audio,
+      mode: mode,
+      is4k: res === '4K',
+      isTranscode: isTranscode === true,
+      text: parts.join(Fmt.SEP)
+    };
   }
 };
 

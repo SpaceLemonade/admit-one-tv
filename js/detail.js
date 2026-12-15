@@ -5,7 +5,7 @@ App.screens.detail = function (params) {
   var ROWS_TOP = 700;      // first row's title line
   var ROW_GAP = 40;
   var FIXED_LINE = 190;
-  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount,ProviderIds,MediaStreams';
+  var FIELDS = 'Overview,Genres,People,ProductionYear,OfficialRating,RunTimeTicks,RemoteTrailers,LocalTrailerCount,ChildCount,ProviderIds,MediaStreams,MediaSources';
   var LIST_FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks,ChildCount,Overview';
   var IMG = { imageTypeLimit: 1, enableImageTypes: 'Primary,Backdrop,Thumb' };
 
@@ -161,6 +161,8 @@ App.screens.detail = function (params) {
     if (item.OfficialRating) meta.push(el('span', 'chip', item.OfficialRating));
     if (!isSeries && item.RunTimeTicks) meta.push(el('span', '', Fmt.runtime(item.RunTimeTicks)));
     if (isSeries && seasons.length) meta.push(el('span', '', seasons.length + (seasons.length === 1 ? ' season' : ' seasons')));
+    var qual = App.formatQuality(item);
+    if (qual) meta.push(el('span', 'chip qual' + (qual.is4k ? ' is-4k' : ''), qual.text));
     meta.forEach(function (m, i) {
       if (i) metaEl.appendChild(el('span', 'sep', '·'));
       metaEl.appendChild(m);

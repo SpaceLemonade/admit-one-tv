@@ -246,6 +246,7 @@ var App = (function () {
     exit: exitApp,
     focusInput: focusInput,
     signOut: signOut,
+    formatQuality: Fmt.quality,
     hasOverlay: function () { return !!overlay; }
   };
 })();

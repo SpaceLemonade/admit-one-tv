@@ -207,7 +207,11 @@ App.screens.player = function (params) {
   pauseMark.appendChild(el('i'));
   var seekBadge = el('div', 'p-seek-badge');
   var ctl = el('div', 'ctl');
-  ctl.appendChild(el('div', 'ctl-top'));
+  var ctlTop = el('div', 'ctl-top');
+  var qualEl = el('div', 'ctl-qual');
+  qualEl.style.display = 'none';
+  ctlTop.appendChild(qualEl);
+  ctl.appendChild(ctlTop);
   ctl.appendChild(el('div', 'ctl-bot'));
   var nameEl = el('div', 'ctl-name');
   var subNameEl = el('div', 'ctl-sub');
@@ -364,6 +368,18 @@ App.screens.player = function (params) {
     clearTimeout(badgeTimer);
     badgeTimer = setTimeout(function () { seekBadge.classList.remove('on'); }, 900);
   }
+  function updateQuality() {
+    var q = src ? App.formatQuality(src, playMethod !== 'DirectPlay', audioIndex) : null;
+    if (!q) {
+      qualEl.style.display = 'none';
+      qualEl.textContent = '';
+      qualEl.className = 'ctl-qual';
+      return;
+    }
+    qualEl.textContent = q.text;
+    qualEl.className = 'ctl-qual ' + (q.isTranscode ? 'is-tc' : 'is-dp');
+    qualEl.style.display = '';
+  }
   function hasPickers() { return ctlButtons().length > 0; }
   function paintCtl() {
     var shown = pendingSeek !== null ? pendingSeek : positionMs;
@@ -464,7 +480,7 @@ App.screens.player = function (params) {
       begin(positionMs, { audioIndex: a.Index });
       return;
     }
-    if (engine.selectAudio(ordinal)) { audioIndex = a.Index; report('progress'); }
+    if (engine.selectAudio(ordinal)) { audioIndex = a.Index; updateQuality(); report('progress'); }
     else App.toast("This TV couldn't switch the audio.");
     showControls();
   }
@@ -528,6 +544,7 @@ App.screens.player = function (params) {
         return s.Type === 'Subtitle' && (s.IsTextSubtitleStream || /^(srt|subrip|ass|ssa|vtt|webvtt|mov_text|text)$/i.test(s.Codec || ''));
       });
       audioIndex = opts.audioIndex !== undefined ? opts.audioIndex : (source.DefaultAudioStreamIndex !== undefined ? source.DefaultAudioStreamIndex : (audioStreams[0] ? audioStreams[0].Index : -1));
+      updateQuality();
       var video = streams.filter(function (s) { return s.Type === 'Video'; })[0];
       durationMs = source.RunTimeTicks ? source.RunTimeTicks / 10000 : (item.RunTimeTicks ? item.RunTimeTicks / 10000 : 0);
       var handlers = {
@@ -770,7 +787,7 @@ App.screens.player = function (params) {
 
   /* ---- a title's run: the bumper, the stop note, Roulette's queue ---- */
   function freshRun() {
-    src = null; started = false; ended = false; stoppedSent = false; forcedTranscode = false;
+    src = null; updateQuality(); started = false; ended = false; stoppedSent = false; forcedTranscode = false;
     subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0; durationMs = 0; paused = false;
     pendingSeek = null; msg.classList.remove('on');
   }
