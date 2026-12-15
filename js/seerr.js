@@ -9,9 +9,14 @@
 var Seerr = (function () {
   var CACHE_KEY = 'admitone.seerr';
   var TIMEOUT = 12000;
-  var cfg = { url: '', apiKey: '', radarrKey: '', loaded: false };
+  var cfg = { url: '', apiKey: '', radarrKey: '', showExplore: true, userId: '', loaded: false };
   var storageCache = { data: null, at: 0 };
   var radarrCache = null;
+  var initInFlight = null;
+
+  function trimStr(s) {
+    return String(s || '').replace(/^\s+|\s+$/g, '');
+  }
 
   function loadLocal() {
     try {
@@ -21,17 +26,65 @@ var Seerr = (function () {
         if (o && o.url) cfg.url = o.url;
         if (o && o.apiKey) cfg.apiKey = o.apiKey;
         if (o && o.radarrKey) cfg.radarrKey = o.radarrKey;
+        if (o && typeof o.showExplore === 'boolean') cfg.showExplore = o.showExplore;
+        else if (o && o.showExplore === 'false') cfg.showExplore = false;
+        if (o && o.userId) cfg.userId = o.userId;
       }
     } catch (e) { /* ignore */ }
   }
   loadLocal();
 
   function saveLocal() {
-    Api.lsSet(CACHE_KEY, JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey, radarrKey: cfg.radarrKey }));
+    Api.lsSet(CACHE_KEY, JSON.stringify({
+      url: cfg.url,
+      apiKey: cfg.apiKey,
+      radarrKey: cfg.radarrKey,
+      showExplore: cfg.showExplore,
+      userId: cfg.userId
+    }));
+  }
+
+  function syncUser() {
+    var uid = (Api.state && Api.state.userId) || '';
+    if (cfg.userId && uid && cfg.userId !== uid) {
+      cfg.url = '';
+      cfg.apiKey = '';
+      cfg.radarrKey = '';
+      cfg.showExplore = true;
+      cfg.loaded = false;
+      cfg.userId = uid;
+      radarrCache = null;
+      initInFlight = null;
+      saveLocal();
+    } else if (!cfg.userId && uid) {
+      cfg.userId = uid;
+    }
+  }
+
+  function isConfigured() {
+    return !!trimStr(cfg.apiKey);
+  }
+
+  function normalizeUrl(raw) {
+    var s = trimStr(raw);
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) {
+      var local = /^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/|$)/.test(s) ||
+        /^localhost(:\d+)?(\/|$)/i.test(s) ||
+        /^[^\/]+\.local(:\d+)?(\/|$)/i.test(s);
+      s = (local ? 'http://' : 'https://') + s;
+    }
+    s = s.replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\/\s]+/i.test(s)) return '';
+    return s;
+  }
+
+  function activeServer() {
+    return (Api.server ? Api.server() : (Api.state && Api.state.server)) || '';
   }
 
   function deriveRadarrUrl() {
-    var srv = (Api.state && Api.state.server) || '';
+    var srv = activeServer();
     if (!srv) return '';
     // Radarr is not exposed on public Funnel
     if (/^https:\/\//i.test(srv) && !/:\d+$/.test(srv)) return '';
@@ -39,40 +92,59 @@ var Seerr = (function () {
     return srv.replace(/:\d+$/, '').replace(/\/+$/, '') + ':7878';
   }
 
-  function deriveUrl() {
-    if (cfg.url) return cfg.url.replace(/\/+$/, '');
-    var srv = (Api.state && Api.state.server) || '';
+  function defaultDerivedUrl() {
+    var srv = activeServer();
     if (!srv) return '';
     // Tailscale Funnel (https without explicit port) serves Seerr on :8443
-    if (/^https:\/\//i.test(srv) && !/:\d+$/.test(srv)) return srv + ':8443';
+    if (/^https:\/\//i.test(srv) && !/:\d+$/.test(srv)) return srv.replace(/\/+$/, '') + ':8443';
     // LAN or Tailscale IP with :8096 -> swap to :5055
     if (/:8096(\/|$)/.test(srv)) return srv.replace(/:8096(\/|$)/, ':5055$1').replace(/\/+$/, '');
     return srv.replace(/:\d+$/, '').replace(/\/+$/, '') + ':5055';
   }
 
-  function init() {
-    if (cfg.loaded && cfg.apiKey && cfg.radarrKey) return Promise.resolve(true);
-    return Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true })
-      .then(function (rec) {
-        cfg.loaded = true;
-        var p = (rec && rec.CustomPrefs) || {};
-        if (p.seerrKey) cfg.apiKey = p.seerrKey;
-        if (p.seerrUrl) cfg.url = p.seerrUrl;
-        if (p.radarrKey) cfg.radarrKey = p.radarrKey;
-        saveLocal();
-        return !!cfg.apiKey;
-      }, function () {
-        cfg.loaded = true;
-        return !!cfg.apiKey;
-      });
+  function deriveUrl() {
+    if (cfg.url) return cfg.url.replace(/\/+$/, '');
+    return defaultDerivedUrl();
   }
 
-  function jsonXhr(url, base, method, apiKey, body, label, parseMsg) {
+  function init(force) {
+    syncUser();
+    if (!force && cfg.loaded) return Promise.resolve(isConfigured());
+    if (!force && initInFlight) return initInFlight;
+    if (!Api.signedIn()) return Promise.resolve(isConfigured());
+    var p = Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true })
+      .then(function (rec) {
+        initInFlight = null;
+        cfg.loaded = true;
+        cfg.userId = (Api.state && Api.state.userId) || cfg.userId;
+        var prefs = (rec && rec.CustomPrefs) || {};
+        cfg.apiKey = (typeof prefs.seerrKey === 'string') ? trimStr(prefs.seerrKey) : '';
+        cfg.url = (typeof prefs.seerrUrl === 'string') ? trimStr(prefs.seerrUrl).replace(/\/+$/, '') : '';
+        cfg.radarrKey = (typeof prefs.radarrKey === 'string') ? trimStr(prefs.radarrKey) : '';
+        if (prefs.showExplore !== undefined && prefs.showExplore !== null) {
+          cfg.showExplore = (String(prefs.showExplore).toLowerCase() !== 'false');
+        } else {
+          cfg.showExplore = true;
+        }
+        saveLocal();
+        return isConfigured();
+      }, function () {
+        initInFlight = null;
+        cfg.loaded = true;
+        return isConfigured();
+      });
+    initInFlight = p;
+    return p;
+  }
+
+  function jsonXhr(url, base, method, apiKey, body, label, parseMsg, opts) {
+    opts = opts || {};
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
       xhr.open(method, url, true);
-      xhr.timeout = TIMEOUT;
-      xhr.setRequestHeader('X-Api-Key', apiKey);
+      xhr.timeout = opts.timeout || TIMEOUT;
+      if (opts.withCredentials) xhr.withCredentials = true;
+      if (apiKey) xhr.setRequestHeader('X-Api-Key', apiKey);
       xhr.setRequestHeader('Accept', 'application/json');
       var payload = null;
       if (body !== undefined) {
@@ -90,7 +162,7 @@ var Seerr = (function () {
           if (parseMsg) {
             try {
               var j = JSON.parse(xhr.responseText);
-              if (j && j.message) msg = j.message;
+              if (j && (j.message || j.error)) msg = j.message || j.error;
             } catch (e2) { /* keep default */ }
           }
           reject({ kind: 'http', status: s, message: msg });
@@ -100,6 +172,223 @@ var Seerr = (function () {
       xhr.ontimeout = function () { reject({ kind: 'timeout', status: 0, message: label + ' took too long to answer.' }); };
       xhr.send(payload);
     });
+  }
+
+  function withCb(promise, cb) {
+    if (typeof cb === 'function') {
+      promise.then(
+        function (res) { cb(null, res); },
+        function (err) { cb(err); }
+      );
+    }
+    return promise;
+  }
+
+  function updateDisplayPreferences(mutate) {
+    var path = '/DisplayPreferences/admitone';
+    return Api.get(path, { query: { client: 'admitone' }, noRedirect: true })
+      .catch(function (err) {
+        if (err && err.status === 404) return null;
+        throw err;
+      })
+      .then(function (record) {
+        if (!record || typeof record !== 'object') {
+          record = { Id: 'admitone', Client: 'admitone', SortBy: 'SortName', SortOrder: 'Ascending' };
+        }
+        if (!record.Id) record.Id = 'admitone';
+        if (!record.Client) record.Client = 'admitone';
+        if (!record.SortBy) record.SortBy = 'SortName';
+        if (!record.SortOrder) record.SortOrder = 'Ascending';
+        if (!record.CustomPrefs || typeof record.CustomPrefs !== 'object') record.CustomPrefs = {};
+        mutate(record.CustomPrefs);
+        return Api.post(path, { query: { client: 'admitone' }, body: record, noRedirect: true });
+      });
+  }
+
+  function probe(url, cb) {
+    if (typeof url === 'function') { cb = url; url = ''; }
+    var target = normalizeUrl(url || deriveUrl());
+    var p;
+    if (!target) {
+      p = Promise.resolve({ ok: false, version: '', url: '' });
+    } else {
+      p = jsonXhr(target + '/api/v1/status', target, 'GET', '', undefined, 'Seerr', false, { timeout: 5000 })
+        .then(function (j) {
+          var ok = !!(j && typeof j === 'object' && !Array.isArray(j));
+          return { ok: ok, version: (ok && j.version) ? String(j.version) : '', url: target };
+        }, function () {
+          return { ok: false, version: '', url: target };
+        });
+    }
+    if (typeof cb === 'function') {
+      p.then(function (res) { cb(res); });
+    }
+    return p;
+  }
+
+  function testAndSave(url, apiKey, cb) {
+    if (typeof apiKey === 'function') { cb = apiKey; apiKey = url; url = ''; }
+    var cleanUrl = normalizeUrl(url || deriveUrl());
+    var cleanKey = trimStr(apiKey);
+    var p;
+    if (!cleanUrl) {
+      p = Promise.reject({ kind: 'config', message: 'Enter a valid Seerr / Jellyseerr URL (e.g. http://192.168.0.10:5055).' });
+      return withCb(p, cb);
+    }
+    if (!cleanKey) {
+      p = Promise.reject({ kind: 'config', message: 'Enter your Seerr API key.' });
+      return withCb(p, cb);
+    }
+    p = jsonXhr(cleanUrl + '/api/v1/discover/movies?page=1', cleanUrl, 'GET', cleanKey, undefined, 'Seerr', true)
+      .then(function (res) {
+        if (!res || typeof res !== 'object' || Array.isArray(res)) {
+          return Promise.reject({ kind: 'data', message: 'Unexpected response from ' + cleanUrl + ' — check the URL.' });
+        }
+        var defUrl = defaultDerivedUrl();
+        var custom = (cleanUrl && cleanUrl !== defUrl) ? cleanUrl : '';
+        var saveP = Api.signedIn() ? updateDisplayPreferences(function (prefs) {
+          if (custom) prefs.seerrUrl = custom;
+          else delete prefs.seerrUrl;
+          prefs.seerrKey = cleanKey;
+        }) : Promise.resolve();
+        return saveP.then(function () {
+          cfg.apiKey = cleanKey;
+          cfg.url = custom;
+          cfg.loaded = true;
+          cfg.userId = (Api.state && Api.state.userId) || cfg.userId;
+          radarrCache = null;
+          saveLocal();
+          return { ok: true };
+        }, function () {
+          return Promise.reject({ kind: 'jellyfin', message: "Connected to Seerr, but couldn't save settings to Jellyfin." });
+        });
+      }, function (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          return Promise.reject({ kind: 'auth', status: err.status, message: 'Invalid Seerr API key (check Seerr → Settings → General → API Key).' });
+        }
+        if (err && err.status === 404) {
+          return Promise.reject({ kind: 'http', status: 404, message: 'Seerr API not found at ' + cleanUrl + ' — check the URL.' });
+        }
+        return Promise.reject(err && err.message ? err : { kind: 'network', message: "Can't reach Seerr at " + cleanUrl });
+      });
+    return withCb(p, cb);
+  }
+
+  function signInWithJellyfin(url, password, cb) {
+    if (typeof password === 'function') { cb = password; password = url; url = ''; }
+    var cleanUrl = normalizeUrl(url || deriveUrl());
+    var user = (Api.userName ? Api.userName() : (Api.state && Api.state.userName)) || '';
+    var pw = password !== undefined && password !== null ? String(password) : '';
+    var p;
+    if (!cleanUrl) {
+      p = Promise.reject({ kind: 'config', message: 'Enter a valid Seerr / Jellyseerr URL first.' });
+      return withCb(p, cb);
+    }
+    if (!user) {
+      p = Promise.reject({ kind: 'auth', message: 'Sign in to Jellyfin first.' });
+      return withCb(p, cb);
+    }
+    if (!pw) {
+      p = Promise.reject({ kind: 'config', message: 'Enter your Jellyfin password to sign in to Seerr.' });
+      return withCb(p, cb);
+    }
+    var srv = activeServer();
+    var m = String(srv || '').match(/^(https?):\/\/([^\/:?#]+)(?::(\d+))?(\/[^?#]*)?/i);
+    var host = m ? m[2] : srv;
+    var scheme = m ? m[1].toLowerCase() : 'http';
+    var port = (m && m[3]) ? parseInt(m[3], 10) : (scheme === 'https' ? 443 : 80);
+    var authBody = {
+      username: user,
+      password: pw,
+      hostname: host,
+      port: port,
+      useSsl: scheme === 'https'
+    };
+    if (m && m[4] && m[4] !== '/') authBody.urlBase = m[4].replace(/\/+$/, '');
+
+    function postJellyfinAuth(body) {
+      return jsonXhr(cleanUrl + '/api/v1/auth/jellyfin', cleanUrl, 'POST', '', body, 'Seerr', true, { withCredentials: true });
+    }
+
+    p = postJellyfinAuth(authBody)
+      .catch(function (err) {
+        // Seerr / Jellyseerr rejects `hostname` with 500 once Jellyfin is already configured on the server;
+        // retry with username + password only in that case.
+        if (err && err.status === 500 && /already configured|hostname/i.test(err.message || '')) {
+          return postJellyfinAuth({ username: user, password: pw });
+        }
+        return Promise.reject(err);
+      })
+      .then(function () {
+        return jsonXhr(cleanUrl + '/api/v1/settings/main', cleanUrl, 'GET', '', undefined, 'Seerr', true, { withCredentials: true })
+          .then(function (settings) {
+            var key = settings && typeof settings.apiKey === 'string' ? trimStr(settings.apiKey) : '';
+            if (!key) {
+              return Promise.reject({
+                kind: 'auth',
+                message: 'Signed in, but your Seerr API key could not be retrieved automatically. Please enter your Seerr API key instead.'
+              });
+            }
+            return testAndSave(cleanUrl, key);
+          }, function (err) {
+            if (err && (err.status === 401 || err.status === 403)) {
+              return Promise.reject({
+                kind: 'auth',
+                status: err.status,
+                message: 'Your Jellyfin account cannot read Seerr settings (non-admin or session cookie blocked). Enter your Seerr API key instead.'
+              });
+            }
+            return Promise.reject({
+              kind: 'network',
+              message: 'Could not retrieve Seerr API key automatically (CORS or cookie blocked). Enter your Seerr API key instead.'
+            });
+          });
+      }, function (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          return Promise.reject({ kind: 'auth', status: err.status, message: 'Jellyfin username or password was not accepted by Seerr.' });
+        }
+        if (err && err.status === 404) {
+          return Promise.reject({ kind: 'http', status: 404, message: 'Seerr Jellyfin sign-in endpoint not found at ' + cleanUrl + ' — enter your API key instead.' });
+        }
+        if (err && err.kind === 'network') {
+          return Promise.reject({ kind: 'network', message: 'Browser sign-in was blocked or Seerr is unreachable at ' + cleanUrl + '. Enter your Seerr API key instead.' });
+        }
+        return Promise.reject(err && err.message ? err : { kind: 'auth', message: 'Sign-in failed — enter your Seerr API key instead.' });
+      });
+    return withCb(p, cb);
+  }
+
+  function disconnect(cb) {
+    var saveP = Api.signedIn() ? updateDisplayPreferences(function (prefs) {
+      delete prefs.seerrKey;
+      delete prefs.seerrUrl;
+    }) : Promise.resolve();
+    var p = saveP.then(function () {
+      cfg.apiKey = '';
+      cfg.url = '';
+      cfg.loaded = true;
+      radarrCache = null;
+      saveLocal();
+      return { ok: true };
+    });
+    return withCb(p, cb);
+  }
+
+  function showExplore() {
+    syncUser();
+    return cfg.showExplore !== false;
+  }
+
+  function setShowExplore(val, cb) {
+    syncUser();
+    var show = val !== false && val !== 'false';
+    cfg.showExplore = show;
+    saveLocal();
+    var saveP = Api.signedIn() ? updateDisplayPreferences(function (prefs) {
+      prefs.showExplore = show ? 'true' : 'false';
+    }) : Promise.resolve();
+    var p = saveP.then(function () { return { showExplore: show }; });
+    return withCb(p, cb);
   }
 
   function req(method, path, body) {
@@ -641,8 +930,18 @@ var Seerr = (function () {
 
   return {
     init: init,
-    configured: function () { return !!cfg.apiKey; },
+    configured: isConfigured,
+    isConfigured: isConfigured,
+    customUrl: function () { return cfg.url; },
     deriveUrl: deriveUrl,
+    defaultDerivedUrl: defaultDerivedUrl,
+    normalizeUrl: normalizeUrl,
+    probe: probe,
+    testAndSave: testAndSave,
+    signInWithJellyfin: signInWithJellyfin,
+    disconnect: disconnect,
+    showExplore: showExplore,
+    setShowExplore: setShowExplore,
     trending: function () { return listNorm('/discover/trending?page=1'); },
     movies: function () { return listNorm('/discover/movies?page=1', 'movie'); },
     tv: function () { return listNorm('/discover/tv?page=1', 'tv'); },

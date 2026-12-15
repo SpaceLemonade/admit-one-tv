@@ -10,6 +10,7 @@ var TopBar = (function () {
   function pillWanted(b) {
     // as on the Roku: no Collections pill once the last look found no collections
     if (b.act === 'collections' && typeof Collections !== 'undefined' && !Collections.pillWanted()) return false;
+    if (b.act === 'explore' && typeof Seerr !== 'undefined' && Seerr.showExplore && !Seerr.showExplore()) return false;
     return true;
   }
 

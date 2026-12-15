@@ -577,6 +577,7 @@ input { font-family: inherit; }
 .settings .se-row.one .se-t { top: 0; height: 100%; line-height: 95px; }
 .settings .se-row.k-option .se-t { left: 144px; width: 520px; }
 .settings .se-row.k-about .se-t { top: 0; line-height: 90px; font-size: 28px; color: var(--accent); }
+.settings .se-row.k-action .se-t { color: #FFB3A6; }
 .settings .se-s { position: absolute; left: 48px; top: 69px; width: 560px; font-size: 25px; line-height: 31px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .settings .se-row.k-bool .se-t, .settings .se-row.k-bool .se-s { width: 480px; }
 .settings .se-row.k-bool .se-s { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -762,6 +763,47 @@ input { font-family: inherit; }
 .ex-field input { left: 24px; top: 0; width: calc(100% - 48px); height: 66px; line-height: 66px; font-size: 26px; padding: 0; }
 .ex-clear { margin-left: 18px; height: 64px; line-height: 58px; padding: 0 28px; display: inline-flex; align-items: center; justify-content: center; }
 .ex-empty { position: absolute; left: 96px; top: 380px; width: 1728px; font-size: 28px; color: var(--muted); text-align: center; padding: 60px 0; }
+
+/* Explore Seerr / Jellyseerr Frosted-Glass Onboarding Card */
+.ex-onb-wrap { position: absolute; left: 0; top: 150px; width: 1920px; height: 930px; z-index: 2;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+  background: radial-gradient(ellipse 960px 620px at 50% 44%, rgba(var(--accent-rgb), .12), rgba(0,0,0,0) 72%); }
+.ex-onb-card { width: 1080px; padding: 36px 46px 34px; border-radius: 18px; position: relative;
+  background: linear-gradient(180deg, rgba(255,255,255,.075) 0%, rgba(10,11,14,.32) 100%), rgba(24,25,29,.86);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(255,255,255,.16); border-top: 3px solid var(--accent);
+  box-shadow: 0 32px 96px rgba(0,0,0,.76), 0 0 60px rgba(var(--accent-rgb), .18); }
+.onb-head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; margin-bottom: 10px; }
+.onb-title-wrap { min-width: 0; margin-right: 20px; }
+.onb-kicker { font-size: 16px; font-weight: 800; letter-spacing: 2.6px; color: var(--accent); margin-bottom: 4px; }
+.onb-title { font: 400 54px/56px Bebas, sans-serif; letter-spacing: 2px; color: var(--white); text-transform: uppercase; }
+.onb-pill { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; max-width: 500px;
+  padding: 8px 18px; border-radius: 999px; background: rgba(12,12,16,.78); border: 1.5px solid rgba(255,255,255,.16);
+  font-size: 19px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+.onb-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onb-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; flex-shrink: 0; background: var(--muted); }
+.onb-pill.probing .onb-dot { background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), .85); }
+.onb-pill.ok { border-color: rgba(52,211,153,.45); color: #e8f5ee; }
+.onb-pill.ok .onb-dot { background: #34d399; box-shadow: 0 0 10px rgba(52,211,153,.9); }
+.onb-pill.warn { border-color: rgba(245,158,11,.45); color: #fef3c7; }
+.onb-pill.warn .onb-dot { background: #f59e0b; box-shadow: 0 0 10px rgba(245,158,11,.9); }
+.onb-sub { font-size: 22px; line-height: 30px; color: var(--muted); margin-bottom: 20px; }
+.onb-fields { width: 100%; }
+.onb-lbl { font-size: 15px; font-weight: 800; letter-spacing: 1.8px; color: var(--muted); margin: 0 0 7px 4px; }
+.onb-field { width: 100%; height: 64px; margin: 0 0 16px 0; border-radius: 14px; border: 2px solid rgba(255,255,255,.16);
+  background: rgba(10,11,14,.64); transition: border-color .14s ease, box-shadow .14s ease; }
+.onb-field.f { border-color: rgba(255,255,255,.94); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .35), 0 0 26px rgba(var(--accent-rgb), .42); }
+.onb-field input { left: 22px; top: 0; width: calc(100% - 44px); height: 60px; line-height: 60px; font-size: 25px; padding: 0; }
+.onb-msg { min-height: 28px; margin: 2px 0 16px; font-size: 22px; font-weight: 600; color: var(--muted); }
+.onb-msg.err { color: #FFB3A6; }
+.onb-msg.ok { color: #8ff0a4; }
+.onb-msg.info { color: var(--text); }
+.onb-actions { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; white-space: nowrap; }
+.onb-actions .btn { height: 66px; line-height: 60px; padding: 0 28px; font-size: 25px; margin-right: 18px; }
+.onb-actions .btn:last-child { margin-right: 0; margin-left: auto; }
+.btn.subtle { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.16); color: var(--muted); font-weight: 600; box-shadow: none; }
+.btn.subtle.f { background: var(--white); border-color: var(--white); color: var(--ground-deep);
+  box-shadow: 0 10px 26px rgba(0,0,0,.48), 0 0 0 3px rgba(var(--accent-rgb), .42); }
 
 /* Reusable Seerr Poster Shelf (Explore, Detail & Post-Watch) */
 .srow { position: absolute; left: 0; width: 1920px; height: 440px; }

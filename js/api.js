@@ -194,6 +194,8 @@ var Api = (function () {
   return {
     state: state,
     version: function () { return VERSION; },
+    server: function () { return state.server; },
+    userName: function () { return state.userName; },
     deviceId: deviceId,
     load: load,
     save: save,

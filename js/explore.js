@@ -122,7 +122,8 @@ SeerrRow.prototype.paint = function () {
 /* ---- Explore Screen ---- */
 TopBar.routes.explore = { screen: 'explore' };
 
-App.screens.explore = function () {
+App.screens.explore = function (params) {
+  params = params || {};
   var ROW_H = 440;
   var START_Y = 304;
   var FIXED_Y = 200;
@@ -158,10 +159,17 @@ App.screens.explore = function () {
   page.appendChild(emptyEl);
 
   var rows = []; // [{ id, row, hidden, top }]
-  var focus = { zone: 'search', bar: 0, search: 0, row: 0 };
+  var focus = { zone: 'search', bar: 0, search: 0, row: 0, onb: 0 };
   var scrollY = 0;
   var dead = false;
   var searchGen = 0;
+  var forceSetup = !!params.setup;
+  var onb = null; // lazy-built onboarding card state when !Seerr.isConfigured() or params.setup
+  var onbActive = false;
+
+  if (forceSetup || !Seerr.isConfigured()) {
+    head.style.display = 'none';
+  }
 
   // Pre-seed bar index to 'explore'
   barBtns.forEach(function (b, i) { if (b.act === 'explore') focus.bar = i; });
@@ -211,7 +219,7 @@ App.screens.explore = function () {
   }
 
   function updateScroll() {
-    if (focus.zone === 'bar' || focus.zone === 'search' || focus.row === 0) {
+    if (focus.zone === 'bar' || focus.zone === 'search' || focus.zone === 'onboarding' || focus.row === 0) {
       scrollY = 0;
     } else {
       var vis = visibleRows();
@@ -228,25 +236,246 @@ App.screens.explore = function () {
 
   function paintFocus() {
     barBtns.forEach(function (b, i) { b.el.classList.toggle('f', focus.zone === 'bar' && i === focus.bar); });
-    searchField.classList.toggle('f', focus.zone === 'search' && focus.search === 0);
-    clearBtn.classList.toggle('f', focus.zone === 'search' && focus.search === 1);
+    searchField.classList.toggle('f', !onbActive && focus.zone === 'search' && focus.search === 0);
+    clearBtn.classList.toggle('f', !onbActive && focus.zone === 'search' && focus.search === 1);
+    if (onb) {
+      onb.items.forEach(function (node, i) {
+        node.classList.toggle('f', onbActive && focus.zone === 'onboarding' && i === focus.onb);
+      });
+    }
     var vis = visibleRows();
     vis.forEach(function (rec, i) {
-      rec.row.setFocused(focus.zone === 'row' && i === focus.row);
+      rec.row.setFocused(!onbActive && focus.zone === 'row' && i === focus.row);
     });
   }
 
+  function ensureOnboarding() {
+    if (onb) return onb;
+    var wrap = el('div', 'ex-onb-wrap');
+    var card = el('div', 'ex-onb-card');
+    wrap.appendChild(card);
+
+    var oHead = el('div', 'onb-head');
+    var titleWrap = el('div', 'onb-title-wrap');
+    titleWrap.appendChild(el('div', 'onb-kicker', 'COMING ATTRACTIONS'));
+    titleWrap.appendChild(el('div', 'onb-title', 'CONNECT SEERR / JELLYSEERR'));
+    var pill = el('div', 'onb-pill probing');
+    pill.appendChild(el('i', 'onb-dot'));
+    var pillTxt = el('span', '', 'Checking default port…');
+    pill.appendChild(pillTxt);
+    oHead.appendChild(titleWrap);
+    oHead.appendChild(pill);
+    card.appendChild(oHead);
+
+    card.appendChild(el('div', 'onb-sub', 'Browse trending movies & TV shows and request titles straight to your server. Synced to your Jellyfin profile across devices.'));
+
+    var fields = el('div', 'onb-fields');
+    fields.appendChild(el('div', 'onb-lbl', 'SEERR URL'));
+    var urlField = UI.field({ placeholder: 'http://192.168.0.10:5055' });
+    urlField.classList.add('onb-field');
+    fields.appendChild(urlField);
+
+    fields.appendChild(el('div', 'onb-lbl', 'SEERR API KEY'));
+    var keyField = UI.field({ placeholder: 'Paste API key (Seerr → Settings → General)' });
+    keyField.classList.add('onb-field');
+    fields.appendChild(keyField);
+
+    var jfUser = (Api.userName ? Api.userName() : (Api.state && Api.state.userName)) || 'Jellyfin';
+    fields.appendChild(el('div', 'onb-lbl', 'OR JELLYFIN PASSWORD · ' + jfUser.toUpperCase()));
+    var pwField = UI.field({ password: true, placeholder: 'Enter Jellyfin password to sign in automatically' });
+    pwField.classList.add('onb-field');
+    fields.appendChild(pwField);
+    card.appendChild(fields);
+
+    var msgEl = el('div', 'onb-msg');
+    card.appendChild(msgEl);
+
+    var actions = el('div', 'onb-actions');
+    var connectBtn = UI.button({ text: 'Test & Connect' });
+    connectBtn.classList.add('primary');
+    var jfBtn = UI.button({ text: 'Sign in with Jellyfin' });
+    var hideBtn = UI.button({ text: 'Hide Explore Tab' });
+    hideBtn.classList.add('subtle');
+    actions.appendChild(connectBtn);
+    actions.appendChild(jfBtn);
+    actions.appendChild(hideBtn);
+    card.appendChild(actions);
+
+    wrap.style.display = 'none';
+    screen.appendChild(wrap);
+
+    onb = {
+      wrap: wrap,
+      pill: pill,
+      pillTxt: pillTxt,
+      urlField: urlField,
+      keyField: keyField,
+      pwField: pwField,
+      msgEl: msgEl,
+      connectBtn: connectBtn,
+      jfBtn: jfBtn,
+      hideBtn: hideBtn,
+      items: [urlField, keyField, pwField, connectBtn, jfBtn, hideBtn],
+      probeGen: 0,
+      busy: false
+    };
+    return onb;
+  }
+
+  function setOnbMsg(text, kind) {
+    if (!onb) return;
+    onb.msgEl.textContent = text || '';
+    onb.msgEl.className = 'onb-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function runProbe(rawUrl, isDefault) {
+    var o = ensureOnboarding();
+    var myProbe = ++o.probeGen;
+    var target = Seerr.normalizeUrl ? Seerr.normalizeUrl(rawUrl || Seerr.deriveUrl()) : (rawUrl || Seerr.deriveUrl());
+    o.pill.className = 'onb-pill probing';
+    o.pillTxt.textContent = target ? ('Checking ' + target + '…') : 'Checking default port…';
+    Seerr.probe(target, function (res) {
+      if (dead || !onb || myProbe !== o.probeGen) return;
+      if (res && res.ok) {
+        o.pill.className = 'onb-pill ok';
+        o.pillTxt.textContent = 'Detected Seerr' + (res.version ? ' v' + res.version : '') + ' at ' + res.url;
+        if (res.url && !o.urlField.input.value) o.urlField.input.value = res.url;
+      } else {
+        o.pill.className = 'onb-pill warn';
+        o.pillTxt.textContent = isDefault
+          ? 'Not detected on default port — enter URL below'
+          : ('Not detected at ' + ((res && res.url) || target || 'that URL') + ' — check URL below');
+      }
+    });
+  }
+
+  function showOnboarding() {
+    var o = ensureOnboarding();
+    onbActive = true;
+    head.style.display = 'none';
+    emptyEl.style.display = 'none';
+    o.wrap.style.display = '';
+    scrollY = 0;
+    page.style.transform = 'translate3d(0,0,0)';
+    page.style.webkitTransform = 'translate3d(0,0,0)';
+    bar.classList.remove('solid');
+    var derived = Seerr.deriveUrl();
+    if (!o.urlField.input.value && derived) o.urlField.input.value = derived;
+    setOnbMsg('', '');
+    focus.zone = 'onboarding';
+    focus.onb = 0;
+    paintFocus();
+    runProbe(o.urlField.input.value || derived, true);
+  }
+
+  function hideOnboarding() {
+    onbActive = false;
+    if (onb) onb.wrap.style.display = 'none';
+    head.style.display = '';
+  }
+
+  function finishOnboardingConnect() {
+    forceSetup = false;
+    hideOnboarding();
+    focus.zone = 'search';
+    focus.search = 0;
+    loadAll();
+  }
+
+  function doTestAndConnect() {
+    if (!onb || onb.busy) return;
+    var url = onb.urlField.input.value;
+    var key = onb.keyField.input.value;
+    if (!String(url || '').replace(/^\s+|\s+$/g, '')) {
+      setOnbMsg('Enter a Seerr / Jellyseerr URL first.', 'err');
+      focus.onb = 0;
+      paintFocus();
+      return;
+    }
+    if (!String(key || '').replace(/^\s+|\s+$/g, '')) {
+      setOnbMsg('Enter your Seerr API key (or sign in with Jellyfin below).', 'err');
+      focus.onb = 1;
+      paintFocus();
+      return;
+    }
+    onb.busy = true;
+    UI.setLabel(onb.connectBtn, 'Connecting…');
+    setOnbMsg('Testing connection and saving to Jellyfin…', 'info');
+    App.busy(true);
+    Seerr.testAndSave(url, key, function (err) {
+      if (dead) return;
+      onb.busy = false;
+      App.busy(false);
+      UI.setLabel(onb.connectBtn, 'Test & Connect');
+      if (err) {
+        setOnbMsg((err && err.message) || 'Could not connect to Seerr.', 'err');
+        paintFocus();
+        return;
+      }
+      App.toast('Connected to Seerr!', 2800);
+      finishOnboardingConnect();
+    });
+  }
+
+  function doSignInWithJellyfin() {
+    if (!onb || onb.busy) return;
+    var url = onb.urlField.input.value;
+    var pw = onb.pwField.input.value;
+    if (!String(url || '').replace(/^\s+|\s+$/g, '')) {
+      setOnbMsg('Enter a Seerr / Jellyseerr URL first.', 'err');
+      focus.onb = 0;
+      paintFocus();
+      return;
+    }
+    if (!pw) {
+      setOnbMsg('Enter your Jellyfin password above, then select Sign in with Jellyfin.', 'err');
+      focus.onb = 2;
+      paintFocus();
+      return;
+    }
+    onb.busy = true;
+    UI.setLabel(onb.jfBtn, 'Signing in…');
+    setOnbMsg('Signing in with Jellyfin…', 'info');
+    App.busy(true);
+    Seerr.signInWithJellyfin(url, pw, function (err) {
+      if (dead) return;
+      onb.busy = false;
+      App.busy(false);
+      UI.setLabel(onb.jfBtn, 'Sign in with Jellyfin');
+      if (err) {
+        setOnbMsg((err && err.message) || 'Jellyfin sign-in failed — enter your Seerr API key instead.', 'err');
+        paintFocus();
+        return;
+      }
+      onb.pwField.input.value = '';
+      App.toast('Connected to Seerr!', 2800);
+      finishOnboardingConnect();
+    });
+  }
+
+  function doHideExplore() {
+    if (!onb || onb.busy) return;
+    Seerr.setShowExplore(false, function () {});
+    App.toast('Explore tab hidden — re-enable anytime in Settings → Integrations.', 3600);
+    App.pop();
+  }
+
   function loadAll() {
-    gauge.refresh(true);
+    if (forceSetup) {
+      App.busy(false);
+      showOnboarding();
+      return;
+    }
     App.busy(true);
     Seerr.init().then(function (ok) {
       if (dead) return;
       if (!ok) {
         App.busy(false);
-        emptyEl.textContent = 'Seerr is not connected yet. Check your Jellyfin DisplayPreferences or Seerr settings.';
-        emptyEl.style.display = '';
+        showOnboarding();
         return;
       }
+      hideOnboarding();
+      gauge.refresh(true);
       emptyEl.style.display = 'none';
       var loads = [
         Seerr.movies().then(function (list) { setShelf(moviesRec, list); }, function () {}),
@@ -339,11 +568,26 @@ App.screens.explore = function () {
   };
 
   me.onResume = function () {
-    gauge.refresh(false);
+    if (!onbActive) gauge.refresh(false);
     paintFocus();
   };
 
   me.onInputDone = function (input, cancelled) {
+    if (onbActive && onb) {
+      if (!cancelled) {
+        setOnbMsg('', '');
+        if (input === onb.urlField.input) {
+          runProbe(input.value, false);
+          focus.onb = 1;
+        } else if (input === onb.keyField.input) {
+          focus.onb = String(input.value || '').replace(/^\s+|\s+$/g, '') ? 3 : 2;
+        } else if (input === onb.pwField.input) {
+          focus.onb = input.value ? 4 : 3;
+        }
+      }
+      paintFocus();
+      return;
+    }
     if (!cancelled) runSearch(input.value);
     paintFocus();
   };
@@ -353,9 +597,42 @@ App.screens.explore = function () {
     if (focus.zone === 'bar') {
       if (code === Keys.LEFT) focus.bar = Math.max(0, focus.bar - 1);
       else if (code === Keys.RIGHT) focus.bar = Math.min(barBtns.length - 1, focus.bar + 1);
-      else if (code === Keys.DOWN) { focus.zone = 'search'; focus.search = 0; updateScroll(); }
+      else if (code === Keys.DOWN) {
+        if (onbActive) { focus.zone = 'onboarding'; focus.onb = 0; }
+        else { focus.zone = 'search'; focus.search = 0; updateScroll(); }
+      }
       else if (code === Keys.ENTER) { TopBar.go(barBtns[focus.bar].act, 'explore'); return true; }
       else return false;
+      paintFocus();
+      return true;
+    }
+
+    if (focus.zone === 'onboarding' && onbActive && onb) {
+      if (code === Keys.UP) {
+        if (focus.onb === 0) { focus.zone = 'bar'; }
+        else if (focus.onb >= 3) { focus.onb = 2; }
+        else { focus.onb--; }
+      } else if (code === Keys.DOWN) {
+        if (focus.onb < 2) { focus.onb++; }
+        else if (focus.onb === 2) { focus.onb = 3; }
+      } else if (code === Keys.LEFT) {
+        if (focus.onb === 4 || focus.onb === 5) focus.onb--;
+      } else if (code === Keys.RIGHT) {
+        if (focus.onb === 3 || focus.onb === 4) focus.onb++;
+      } else if (code === Keys.ENTER) {
+        if (onb.busy) return true;
+        if (focus.onb === 0) App.focusInput(onb.urlField.input);
+        else if (focus.onb === 1) App.focusInput(onb.keyField.input);
+        else if (focus.onb === 2) App.focusInput(onb.pwField.input);
+        else if (focus.onb === 3) doTestAndConnect();
+        else if (focus.onb === 4) doSignInWithJellyfin();
+        else if (focus.onb === 5) doHideExplore();
+        return true;
+      } else if (code === Keys.BACK) {
+        return false;
+      } else {
+        return false;
+      }
       paintFocus();
       return true;
     }

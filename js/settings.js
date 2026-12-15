@@ -132,11 +132,46 @@ App.screens.settings = function () {
   var rows = [];          // [{ node, top, h, act }]
   var index = 0, scrollY = 0;
   var startHide = Settings.hideWatched();
+  var startShowExplore = (typeof Seerr !== 'undefined' && Seerr.showExplore) ? Seerr.showExplore() : true;
+  var dead = false;
   var theme = { index: 0, tiles: [], msg: null, busy: false, ring: null, grid: null, scrollY: 0 };
 
   /* ---- what each level lists ---- */
   function subSummary() {
     return Settings.nameOf(L.subSizes, Settings.get('subSize')) + (Settings.get('subBox') ? ' · with a box' : ' · no box');
+  }
+
+  function integrationsSummary() {
+    if (typeof Seerr !== 'undefined' && Seerr.isConfigured && Seerr.isConfigured()) return 'Seerr · Connected';
+    return 'Seerr · Not connected';
+  }
+
+  function openSeerrSetup() {
+    var connected = typeof Seerr !== 'undefined' && Seerr.isConfigured && Seerr.isConfigured();
+    while (App.top() && App.top().name !== 'home') App.pop();
+    App.push('explore', { setup: connected });
+  }
+
+  function confirmDisconnectSeerr() {
+    UserMenu.confirm(
+      'Disconnect Seerr?',
+      'This removes your saved Seerr API key and custom URL from your Jellyfin profile.',
+      ['Cancel', 'Disconnect'],
+      function (i) {
+        if (i !== 1 || typeof Seerr === 'undefined' || !Seerr.disconnect) return;
+        App.busy(true);
+        Seerr.disconnect(function (err) {
+          App.busy(false);
+          if (dead) return;
+          if (err) {
+            App.toast("Couldn't disconnect Seerr right now.", 3000);
+            return;
+          }
+          App.toast('Disconnected from Seerr.', 2600);
+          redraw();
+        });
+      }
+    );
   }
 
   function rowsFor(level) {
@@ -150,7 +185,38 @@ App.screens.settings = function () {
         act: function () { Settings.set('bumper', !Settings.bumper()); redraw(); } });
       out.push({ kind: 'menu', title: 'Subtitles', sub: subSummary(), act: function () { push('subtitles'); } });
       out.push({ kind: 'menu', title: 'Resume pre-roll', sub: Settings.nameOf(L.prerolls, Settings.preroll()), act: function () { push('preroll'); } });
+      out.push({ kind: 'menu', title: 'Integrations', sub: integrationsSummary(), act: function () { push('integrations'); } });
       out.push({ kind: 'about', title: 'About', act: showAbout });
+    } else if (level.id === 'integrations') {
+      var connected = typeof Seerr !== 'undefined' && Seerr.isConfigured && Seerr.isConfigured();
+      var showExp = typeof Seerr !== 'undefined' && Seerr.showExplore ? Seerr.showExplore() : true;
+      out.push({
+        kind: 'menu',
+        title: 'Seerr / Jellyseerr',
+        sub: connected ? ('Connected · ' + Seerr.deriveUrl()) : 'Not connected',
+        act: openSeerrSetup
+      });
+      out.push({
+        kind: 'bool',
+        title: 'Show Explore tab',
+        sub: showExp ? 'On · Shown in the top bar for Seerr discovery.' : 'Off · Hidden from the top bar.',
+        checked: showExp,
+        act: function () {
+          if (typeof Seerr === 'undefined' || !Seerr.setShowExplore) return;
+          Seerr.setShowExplore(!Seerr.showExplore(), function (err) {
+            if (err) App.toast("Couldn't save Explore setting to Jellyfin.", 2800);
+          });
+          redraw();
+        }
+      });
+      if (connected) {
+        out.push({
+          kind: 'action',
+          title: 'Disconnect Seerr',
+          sub: 'Remove saved Seerr key and custom URL from your profile.',
+          act: confirmDisconnectSeerr
+        });
+      }
     } else if (level.id === 'subtitles') {
       out.push({ kind: 'menu', title: 'Size', sub: Settings.nameOf(L.subSizes, Settings.get('subSize')), act: function () { push('subsize'); } });
       out.push({ kind: 'bool', title: 'Background box', sub: 'A dark box behind the words.', checked: Settings.get('subBox'),
@@ -174,7 +240,7 @@ App.screens.settings = function () {
     return id === 'custom' ? 'Custom' : 'Ember';
   }
 
-  var TITLES = { top: 'Settings', subtitles: 'Subtitles', background: 'Background', subsize: 'Size', preroll: 'Resume pre-roll' };
+  var TITLES = { top: 'Settings', subtitles: 'Subtitles', background: 'Background', subsize: 'Size', preroll: 'Resume pre-roll', integrations: 'Integrations' };
 
   /* ---- drawing a level ---- */
   function draw() {
@@ -346,12 +412,34 @@ App.screens.settings = function () {
       if (levels.length > 1) { pop(); return true; }
       // "Hide watched" changed: the home rows start again with the new filter
       if (Settings.hideWatched() !== startHide) { App.reset('home'); return true; }
+      var curShow = (typeof Seerr !== 'undefined' && Seerr.showExplore) ? Seerr.showExplore() : true;
+      if (curShow !== startShowExplore) {
+        App.pop();
+        if (App.top() && App.top().name !== 'home') App.reset('home');
+        return true;
+      }
       return false;
     }
     return true;
   };
 
-  me.onShow = function () { draw(); };
+  me.onShow = function () {
+    draw();
+    if (typeof Seerr !== 'undefined' && Seerr.init) {
+      var prevConn = Seerr.isConfigured ? Seerr.isConfigured() : false;
+      var prevShow = Seerr.showExplore ? Seerr.showExplore() : true;
+      Seerr.init().then(function () {
+        if (dead) return;
+        var nextConn = Seerr.isConfigured ? Seerr.isConfigured() : false;
+        var nextShow = Seerr.showExplore ? Seerr.showExplore() : true;
+        if ((nextConn !== prevConn || nextShow !== prevShow) && levels[levels.length - 1].id !== 'theme') {
+          redraw();
+        }
+      });
+    }
+  };
+
+  me.destroy = function () { dead = true; };
 
   return me;
 };

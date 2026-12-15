@@ -33,6 +33,7 @@ App.screens.home = function () {
   var pumping = 0, queue = [];
   var dead = false, ready = false;
   var barBtns = [];
+  var barShowExplore = typeof Seerr !== 'undefined' && Seerr.showExplore ? Seerr.showExplore() : true;
 
   /* ---- data ---- */
   function listQuery(extra) {
@@ -442,9 +443,20 @@ App.screens.home = function () {
 
   /* ---- top bar ---- */
   function buildBar() {
+    var prevAct = (barBtns[focus.bar] && barBtns[focus.bar].act) || '';
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    bar.innerHTML = '';
     var made = TopBar.create(bar, 'home', BAR);   // js/topbar.js
     barBtns = made.btns;
     clockTimer = made.timer;
+    barShowExplore = typeof Seerr !== 'undefined' && Seerr.showExplore ? Seerr.showExplore() : true;
+    if (prevAct) {
+      var found = -1;
+      barBtns.forEach(function (b, i) { if (b.act === prevAct) found = i; });
+      if (found >= 0) focus.bar = found;
+      else if (prevAct === 'explore') focus.bar = 0;
+      else focus.bar = clamp(focus.bar, 0, Math.max(0, barBtns.length - 1));
+    }
   }
 
   /* ---- focus ---- */
@@ -548,6 +560,11 @@ App.screens.home = function () {
 
   /* coming back from a title page or the player: refresh what playback changes */
   me.onResume = function () {
+    var curShow = typeof Seerr !== 'undefined' && Seerr.showExplore ? Seerr.showExplore() : true;
+    if (curShow !== barShowExplore) {
+      buildBar();
+      if (ready) paintFocus();
+    }
     recs.forEach(function (r) {
       if (!r.volatile || r.state === 'queued') return;
       r.load().then(function (items) { if (!dead) setRowItems(r, items); }, function () { /* keep what is shown */ });
@@ -572,6 +589,16 @@ App.screens.home = function () {
 
   me.onShow = function () {
     buildBar();
+    if (typeof Seerr !== 'undefined' && Seerr.init) {
+      Seerr.init().then(function () {
+        if (dead) return;
+        var curShow = Seerr.showExplore ? Seerr.showExplore() : true;
+        if (curShow !== barShowExplore) {
+          buildBar();
+          if (ready) paintFocus();
+        }
+      });
+    }
     hero = buildHero();
     buildCinemaStrip();
     App.busy(true);
