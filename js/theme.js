@@ -19,7 +19,13 @@ var Theme = (function () {
     noir: ['#1C1C1E', '#E0313E'],
     arcade: ['#1F1633', '#2EE6D6'],
     forest: ['#1B2A20', '#FF9F1C'],
-    'rental-night': ['#14204F', '#F7C600']
+    'rental-night': ['#14204F', '#F7C600'],
+    cyberpunk: ['#111328', '#FCEE0A'],
+    'midnight-gold': ['#0E1525', '#E6B84C'],
+    'vhs-sunset': ['#22132B', '#FF6B4A'],
+    'scifi-ice': ['#101E28', '#38BDF8'],
+    'crimson-cinema': ['#240E14', '#FF3B5C'],
+    'emerald-lounge': ['#0F211B', '#34D399']
   };
 
   function isHex(v) { return typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v); }

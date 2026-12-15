@@ -3,7 +3,7 @@
  * hero scrolls away with it and returns when the focus climbs back to the first row. Rows far from
  * the viewport hold no cards (Row.setActive), and genre rows are fetched only when focus gets near. */
 App.screens.home = function () {
-  var ROW_START = 674;     // top of the first row (hero + cinema strip fill the space above)
+  var ROW_START = 700;     // top of the first row (hero + cinema strip fill the space above)
   var ROW_GAP = 40;
   var FIXED_LINE = 210;    // where the focused row's title sits once the page has scrolled
   var AHEAD = 3;           // genre rows are loaded this many rows before focus reaches them
@@ -383,10 +383,10 @@ App.screens.home = function () {
   function buildCinemaStrip() {
     var strip = el('div', 'cine-strip');
     var defs = [
-      { title: 'Spin Roulette',  sub: 'Pick a film for tonight', icon: 'shuffle',  run: function () { App.push('roulette', { mode: 'spin' }); } },
-      { title: 'Double Feature', sub: 'Two films + intermission', icon: 'play',    run: function () { App.push('roulette', { mode: 'double' }); } },
-      { title: 'Genre Channels', sub: 'Continuous with bumpers',  icon: 'episodes', run: function () { App.push('roulette', { mode: 'channels' }); } },
-      { title: 'Ticket Stubs',   sub: 'Your watched collection',  icon: 'ticket',   run: function () { App.push('stubs'); } }
+      { id: 'spin',     title: 'Spin Roulette',  sub: 'Mood filters + random spin', icon: 'shuffle',  run: function () { App.push('roulette', { mode: 'spin' }); } },
+      { id: 'double',   title: 'Double Feature', sub: 'Two films + intermission',   icon: 'play',     run: function () { App.push('roulette', { mode: 'double' }); } },
+      { id: 'channels', title: 'Genre Channels', sub: '24/7 live genre guide',      icon: 'episodes', run: function () { App.push('roulette', { mode: 'channels' }); } },
+      { id: 'stubs',    title: 'Ticket Stubs',   sub: 'Your watched collection',    icon: 'ticket',   run: function () { App.push('stubs'); } }
     ];
     cineBtns = defs.map(function (d) {
       var card = el('div', 'cine-card');
@@ -394,11 +394,23 @@ App.screens.home = function () {
       ic.appendChild(el('i', 'ico ' + d.icon));
       var tx = el('div', 'cc-txt');
       tx.appendChild(el('b', '', d.title));
-      tx.appendChild(el('span', '', d.sub));
+      var subEl = el('span', '', d.sub);
+      tx.appendChild(subEl);
       card.appendChild(ic); card.appendChild(tx);
       strip.appendChild(card);
-      return { el: card, run: d.run };
+      return { id: d.id, el: card, subEl: subEl, run: d.run };
     });
+    // Dynamically tailor Double Feature subtitle if the server has an Intros/bumpers library
+    Api.get('/Users/' + Api.state.userId + '/Views', { noRedirect: true }).then(function (r) {
+      if (dead) return;
+      var views = itemsOf(r);
+      var hasBumpers = views.some(function (v) { return /^(intros|bumpers|on with the show)$/i.test((v.Name || '').trim()); });
+      cineBtns.forEach(function (c) {
+        if (c.id === 'double' && c.subEl) {
+          c.subEl.textContent = hasBumpers ? 'Two films + theatre bumpers' : 'Two films + intermission';
+        }
+      });
+    }, function () { /* keep default subtitle */ });
     page.appendChild(strip);
   }
 

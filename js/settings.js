@@ -19,7 +19,9 @@ var Settings = (function () {
   var PREROLLS = [{ id: 0, name: 'Off' }, { id: 5, name: '5 seconds' }, { id: 10, name: '10 seconds' }];
   var THEME_NAMES = [
     ['ember', 'Ember'], ['velvet', 'Velvet'], ['drive-in', 'Drive-In'], ['matinee', 'Matinee'],
-    ['noir', 'Noir'], ['arcade', 'Arcade'], ['forest', 'Forest'], ['rental-night', 'Rental Night']
+    ['noir', 'Noir'], ['arcade', 'Arcade'], ['forest', 'Forest'], ['rental-night', 'Rental Night'],
+    ['cyberpunk', 'Cyberpunk'], ['midnight-gold', 'Midnight Gold'], ['vhs-sunset', 'VHS Sunset'],
+    ['scifi-ice', 'Sci-Fi Ice'], ['crimson-cinema', 'Crimson Cinema'], ['emerald-lounge', 'Emerald Lounge']
   ];
   var data = {};
   var k;
@@ -130,7 +132,7 @@ App.screens.settings = function () {
   var rows = [];          // [{ node, top, h, act }]
   var index = 0, scrollY = 0;
   var startHide = Settings.hideWatched();
-  var theme = { index: 0, tiles: [], msg: null, busy: false, ring: null };
+  var theme = { index: 0, tiles: [], msg: null, busy: false, ring: null, grid: null, scrollY: 0 };
 
   /* ---- what each level lists ---- */
   function subSummary() {
@@ -232,17 +234,27 @@ App.screens.settings = function () {
   }
 
   /* ---- the theme picker: tiles, five to a row ---- */
+  var TH_COLS = 5, TH_STEP_X = 332, TH_STEP_Y = 224, TH_TILE_H = 190, TH_PAD_Y = 16, TH_VIEW_H = 690;
+
   function buildTheme() {
     themeView.innerHTML = '';
     theme.tiles = [];
+    theme.index = 0;
+    theme.scrollY = 0;
     themeView.appendChild(el('div', 'th-h', 'Theme'));
     themeView.appendChild(el('div', 'th-note', 'The colours of every page. Applies on every device signed in to this account.'));
+    var clip = el('div', 'th-clip');
+    var grid = el('div', 'th-grid');
+    clip.appendChild(grid);
+    themeView.appendChild(clip);
+    theme.grid = grid;
     var current = Theme.currentId();
     L.themes.forEach(function (t, i) {
       var pal = Theme.paletteFor(Theme.presets()[t[0]][0], Theme.presets()[t[0]][1]);
       var tile = el('div', 'th-tile');
-      tile.style.left = (96 + (i % 5) * 332) + 'px';
-      tile.style.top = (236 + Math.floor(i / 5) * 224) + 'px';
+      var top = TH_PAD_Y + Math.floor(i / TH_COLS) * TH_STEP_Y;
+      tile.style.left = (96 + (i % TH_COLS) * TH_STEP_X) + 'px';
+      tile.style.top = top + 'px';
       tile.style.background = pal.ground;
       tile.style.borderColor = pal.line;
       for (var k = 0; k < 3; k++) {
@@ -263,8 +275,8 @@ App.screens.settings = function () {
       tick.style.color = pal.onAccent;
       tile.appendChild(tick);
       tile.appendChild(el('div', 'ring'));
-      themeView.appendChild(tile);
-      theme.tiles.push({ el: tile, id: t[0], tick: tick });
+      grid.appendChild(tile);
+      theme.tiles.push({ el: tile, id: t[0], tick: tick, top: top });
       if (t[0] === current) theme.index = i;
     });
     theme.msg = el('div', 'th-msg');
@@ -274,6 +286,13 @@ App.screens.settings = function () {
 
   function paintTheme() {
     theme.tiles.forEach(function (t, i) { t.el.classList.toggle('f', i === theme.index); });
+    if (!theme.grid || !theme.tiles.length) return;
+    var top = theme.tiles[theme.index].top;
+    if (top - TH_PAD_Y < theme.scrollY) theme.scrollY = top - TH_PAD_Y;
+    else if (top + TH_TILE_H + TH_PAD_Y > theme.scrollY + TH_VIEW_H) theme.scrollY = top + TH_TILE_H + TH_PAD_Y - TH_VIEW_H;
+    var tr = 'translate3d(0,' + (-theme.scrollY) + 'px,0)';
+    theme.grid.style.webkitTransform = tr;
+    theme.grid.style.transform = tr;
   }
 
   function openTheme() {
@@ -308,10 +327,13 @@ App.screens.settings = function () {
   me.onKey = function (code) {
     var level = levels[levels.length - 1];
     if (level.id === 'theme') {
-      if (code === Keys.LEFT && theme.index % 5 > 0) theme.index--;
-      else if (code === Keys.RIGHT && theme.index % 5 < 4 && theme.index < theme.tiles.length - 1) theme.index++;
-      else if (code === Keys.DOWN && theme.index + 5 < theme.tiles.length) theme.index += 5;
-      else if (code === Keys.UP && theme.index >= 5) theme.index -= 5;
+      var n = theme.tiles.length;
+      if (code === Keys.LEFT && theme.index % TH_COLS > 0) theme.index--;
+      else if (code === Keys.RIGHT && theme.index % TH_COLS < TH_COLS - 1 && theme.index < n - 1) theme.index++;
+      else if (code === Keys.DOWN) {
+        if (theme.index + TH_COLS < n) theme.index += TH_COLS;
+        else if (Math.floor(theme.index / TH_COLS) < Math.floor((n - 1) / TH_COLS)) theme.index = n - 1;
+      } else if (code === Keys.UP && theme.index >= TH_COLS) theme.index -= TH_COLS;
       else if (code === Keys.ENTER) chooseTheme();
       else if (code === Keys.BACK) { if (!theme.busy) closeTheme(); return true; }
       paintTheme();
