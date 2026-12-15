@@ -1,9 +1,20 @@
 /* Explore ("Coming Attractions"): browse and search Seerr directly inside Admit One with a live
- * 5 TB Media Drive storage gauge and 1-click movie/TV requesting. Also provides:
+ * Media Drive storage gauge and 1-click movie/TV requesting. Also provides:
  *   - SeerrRow: reusable horizontal TMDB poster shelf with status pills (used by Explore, Detail,
  *     and Post-Watch Recommendations)
  *   - App.screens.postwatch: shown after finishing a movie or the last episode of a series, offering
  *     similar titles beyond your library with 1-click Request & Add. */
+
+function paintSeerrBadge(badge, status) {
+  var sm = Seerr.statusMeta(status);
+  if (sm) {
+    badge.textContent = sm.text;
+    badge.className = 'scard-badge ' + sm.cls;
+  } else {
+    badge.textContent = '+ Request';
+    badge.className = 'scard-badge st-add';
+  }
+}
 
 function SeerrRow(opts) {
   var CARD_W = 184, CARD_GAP = 28, PITCH = CARD_W + CARD_GAP;
@@ -12,7 +23,6 @@ function SeerrRow(opts) {
   this.items = opts.items || [];
   this.index = 0;
   this.focused = false;
-  this.onPick = opts.onPick || null;
 
   this.el = el('div', 'srow');
   this.titleEl = el('div', 'srow-title', this.title);
@@ -45,14 +55,7 @@ SeerrRow.prototype.setItems = function (items) {
       art.appendChild(el('div', 'scard-ph', it.title.slice(0, 1).toUpperCase()));
     }
     var badge = el('div', 'scard-badge');
-    var sm = Seerr.statusMeta(it.status);
-    if (sm) {
-      badge.textContent = sm.text;
-      badge.className = 'scard-badge ' + sm.cls;
-    } else {
-      badge.textContent = '+ Request';
-      badge.className = 'scard-badge st-add';
-    }
+    paintSeerrBadge(badge, it.status);
     art.appendChild(badge);
     var typeTag = el('div', 'scard-type', it.mediaType === 'tv' ? 'TV' : 'FILM');
     art.appendChild(typeTag);
@@ -76,14 +79,7 @@ SeerrRow.prototype.setItems = function (items) {
 SeerrRow.prototype.refreshBadge = function (idx) {
   var it = this.items[idx], c = this.cards[idx];
   if (!it || !c || !c._badge) return;
-  var sm = Seerr.statusMeta(it.status);
-  if (sm) {
-    c._badge.textContent = sm.text;
-    c._badge.className = 'scard-badge ' + sm.cls;
-  } else {
-    c._badge.textContent = '+ Request';
-    c._badge.className = 'scard-badge st-add';
-  }
+  paintSeerrBadge(c._badge, it.status);
 };
 
 SeerrRow.prototype.setFocused = function (on) {
@@ -141,7 +137,7 @@ App.screens.explore = function () {
   var tb = TopBar.create(bar, 'explore');
   var barBtns = tb.btns;
 
-  // Header: Search input + live 5 TB Drive Storage Gauge
+  // Header: Search input + live Media Drive Storage Gauge
   var head = el('div', 'ex-head');
   var searchWrap = el('div', 'ex-search-wrap');
   var searchField = UI.field({ placeholder: 'Search Seerr for movies & TV shows to add…' });
@@ -468,7 +464,7 @@ App.screens.postwatch = function (params) {
     Seerr.recommendations(mediaType, tmdbId).then(function (list) {
       App.busy(false);
       if (dead) return;
-      // Put not-yet-in-library titles first, or keep TMDB relevance order
+      // Keep TMDB recommendation relevance order
       shelf.setItems(list || []);
       if (!list || !list.length) {
         shelf.titleEl.textContent = 'No similar suggestions found for this title.';

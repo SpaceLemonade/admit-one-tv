@@ -70,8 +70,8 @@ var Settings = (function () {
     if (!data.subBox) node.classList.add('nobox');
   }
 
-  /* ---- the theme, written the way the Roku's picker writes it ---- */
-  var THEME_CLIENT = 'admitone';   // the record every Admit One app shares (Roku, laptop, phone)
+  /* ---- theme persistence via Jellyfin DisplayPreferences ---- */
+  var THEME_CLIENT = 'admitone';   // shared DisplayPreferences record synced across Admit One apps
   function saveTheme(id) {
     var main = Theme.presets()[id][0], accent = Theme.presets()[id][1];
     var path = '/DisplayPreferences/admitone';

@@ -1,8 +1,8 @@
 /* Live Simulated Channels: each genre acts like a 24/7 broadcast TV channel synced to wall-clock
- * time. A deterministic daily schedule (seeded by channel name + today's date) maps the current
- * clock time to an exact "On Air Now" film, live elapsed offset, remaining time, progress bar, and
- * "Up Next" film — zero background server CPU required. Selecting a channel tunes straight into
- * the live timestamp and queues the rest of the broadcast lineup. */
+ * time. Provides three pieces used by js/roulette.js (and evening.js on sign-out):
+ *   - LiveGuide: deterministic daily schedule (channel name + date) mapping clock time to On Air Now
+ *   - ChannelSession: playback queue, carry-on resume, and channel-surfing Next/Previous state
+ *   - ChannelsView: 3-column live guide grid with progress bars, remaining time, and Up Next */
 
 var LiveGuide = (function () {
   var cache = {}; // channelKey -> { day, items }

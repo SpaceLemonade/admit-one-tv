@@ -1,10 +1,10 @@
-/* Remote control: lets the owner's other apps ("Play on...") send a film or episode to this TV.
- * The app tells Jellyfin what it can do (capabilities), keeps the server's live WebSocket open, and
- * acts on the commands that arrive: Play (PlayNow), Playstate (pause, resume, seek, stop, next and
- * previous), and the general commands DisplayMessage (a toast) and DisplayContent (open a title page).
+/* Remote control: lets companion Admit One apps and Jellyfin clients ("Play on...") send a film or
+ * episode to this TV. Tells Jellyfin what it can do (capabilities), keeps the server's live
+ * WebSocket open, and acts on commands: Play (PlayNow), Playstate (pause, resume, seek, stop, next,
+ * previous), DisplayMessage (toast), and DisplayContent (open detail page).
  *
- * The socket carries the token in its address (a browser can't set headers on a WebSocket), so the
- * address is never logged. Jellyfin 12 wants it as `ApiKey=`.
+ * The socket carries the token in its query string (a browser can't set headers on a WebSocket), so
+ * the address is never logged. Jellyfin expects it as `ApiKey=`.
  * Wiring: loaded last, started by index.html after App.start(); it wraps Api.setUser / Api.clearUser
  * (as evening.js does) to start on sign-in and stop on sign-out or a 401. */
 var Remote = (function () {

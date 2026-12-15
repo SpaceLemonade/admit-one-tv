@@ -170,7 +170,7 @@ var Api = (function () {
       default:
         if (err.status === 404) return "The server doesn't have that.";
         if (err.status >= 500) return 'The server ran into a problem (' + err.status + ').';
-        return 'The server refused that (' + err.status + ').';
+        return err.status ? 'The server refused that (' + err.status + ').' : 'Something went wrong.';
     }
   }
 

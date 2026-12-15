@@ -1,12 +1,12 @@
 /* Search: a text box under the top bar (OK opens the TV keyboard, as on the sign-in page), results as you
- * type (400 ms after the last key), grouped in rows: Films, Shows, Episodes, People. OK on a title opens
- * its page; OK on a person opens a row of their films and shows (Back returns to the results).
- * Answers from an older search are dropped (the `gen` counter). */
+ * type (400 ms after the last key), grouped in Row shelves (js/ui.js): Films, Shows, Episodes, People.
+ * OK on a title opens Detail via openTitle (js/library.js); OK on a person shows their films and shows.
+ * Answers from an older search are dropped via the `gen` counter. */
 TopBar.routes.search = { screen: 'search' };
 
 App.screens.search = function () {
   var DEBOUNCE = 400;
-  var VIEW_TOP = 300, ROW_GAP = 20;
+  var ROW_GAP = 20;
   var FIELDS = 'ProductionYear,OfficialRating,RunTimeTicks';
   var GROUPS = [
     { type: 'Movie', title: 'Films', kind: 'poster' },
@@ -112,7 +112,10 @@ App.screens.search = function () {
       var shows = list.filter(function (i) { return i.Type === 'Series'; });
       if (!films.length && !shows.length) { App.toast('No films or shows found for ' + p.Name + '.', 3000); return; }
       saved = { rows: rows, at: rowAt };
-      rows.forEach(function (r2) { r2.row.el.parentNode.removeChild(r2.row.el); r2.row.setActive(false); });
+      rows.forEach(function (r2) {
+        if (r2.row.el.parentNode) r2.row.el.parentNode.removeChild(r2.row.el);
+        r2.row.setActive(false);
+      });
       rows = [];
       var mounted = [];
       var y = 0;

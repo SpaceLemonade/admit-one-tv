@@ -169,8 +169,8 @@ function parseCues(text) {
   return cues;
 }
 
-/* The theatre bumper (docs/admit-one-rules.md, "The theatre bumper", as the Roku, TCL and laptop apps do it):
- * one random video from the server's hidden library named "Intros". No such library = no bumper. */
+/* The theatre bumper (unreported): one random video from the server's hidden library named
+ * "Intros". No such library = no bumper. */
 var bumperLibrary;   // undefined = not looked yet; null = none on this server
 function pickBumper() {
   var find = bumperLibrary !== undefined ? Promise.resolve(bumperLibrary) :
@@ -576,7 +576,7 @@ App.screens.player = function (params) {
   }
 
   function retryAsTranscode(startMs) {
-    if (forcedTranscode || !src || !src.TranscodingUrl && !src.SupportsTranscoding) { fail("This TV couldn't play that. The file may be in a format it doesn't support."); return; }
+    if (forcedTranscode || !src || (!src.TranscodingUrl && !src.SupportsTranscoding)) { fail("This TV couldn't play that. The file may be in a format it doesn't support."); return; }
     forcedTranscode = true;
     App.toast('Trying another way to play this…', 2500);
     begin(startMs, { transcode: true });
@@ -605,7 +605,8 @@ App.screens.player = function (params) {
     tickTimer = setInterval(function () {
       if (dead || !engine || ended) return;
       if (!seeking && pendingSeek === null) positionMs = engine.time();
-      if (!durationMs || engine.duration()) durationMs = engine.duration() || durationMs;
+      var ed = engine.duration();
+      if (ed) durationMs = ed;
       showCue();
       extras.tick(positionMs);
       if (controls) paintCtl();
@@ -680,8 +681,9 @@ App.screens.player = function (params) {
       var pids = (full && full.ProviderIds) || {};
       var tmdbId = pids.Tmdb || pids.tmdb;
       if (!tmdbId) return;
+      if (!Api.signedIn()) return;
       Seerr.init().then(function (ok) {
-        if (!ok) return;
+        if (!ok || !Api.signedIn()) return;
         App.push('postwatch', { title: title, mediaType: mediaType, tmdbId: tmdbId, backdrop: bd });
       });
     }, function () { /* stay on previous screen */ });
@@ -869,7 +871,8 @@ App.screens.player = function (params) {
       App.busy(false);
       if (dead || my !== gen) return;
       if (!next) { leave(); return; }
-      ctlFocus = 'bar';
+      ctlFocus = 'trans';
+      transIdx = 3;
       openStep(next);
     }, function () {
       advancing = false;

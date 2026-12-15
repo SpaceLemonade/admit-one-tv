@@ -184,8 +184,7 @@ var UI = {
 var ROW_LABEL = 58;      // the row title's line
 var CARD_TOP = 24;       // room above the art for the grown, ringed card
 var CARD_CAPTION = 112;  // room under the art for the caption
-var ROW_LEFT = 96;       // where the first card starts
-var VIEW_W = 1824;       // card area, from ROW_LEFT to the screen edge
+var VIEW_W = 1824;       // card area from the 96px left margin to the screen edge
 
 var KINDS = {
   wide:    { w: 390, h: 220, gap: 40, art: 'wide' },

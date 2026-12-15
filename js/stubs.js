@@ -1,8 +1,7 @@
-/* Ticket stubs: every film this user has watched, as a cream ticket stub with a bite out of each
- * side, ADMIT ONE, the title, the day it was watched, a perforation and a serial number. Newest first;
- * the serial counts from the oldest, so a film keeps its number. Look and numbers follow the Roku
- * channel's AdmitStubs / AdmitStubCard. Rows of stubs are recycled and moved with one transform.
- * This file also holds the user menu (opened from the top bar's user icon), see UserMenu below. */
+/* Ticket stubs: every film this user has watched, styled as a vintage roll-ticket stub in one of
+ * six genre-tinted paper stocks with a commemorative poster, stamp, perforation, and serial number.
+ * Newest first; serials count from the oldest so every film keeps its number. Cards recycle and scroll
+ * via a single transform. Also defines UserMenu (opened from the top bar's user button). */
 App.screens.stubs = function () {
   var COLS = 3;
   var CELL_W = 592, CELL_H = 260;     // a stub is 560 x 224; the rest is the gap shared round it

@@ -1,9 +1,9 @@
-/* Seerr + Jellyfin Storage client and shared Request Modal for Admit One (Samsung TV, ES5).
- * Auto-derives Seerr's URL from the active Jellyfin server (:5055 on LAN/Tailscale, :8443 on Funnel),
+/* Seerr + Jellyfin Storage client and shared Request Modal for Admit One TV (strict ES5).
+ * Auto-derives Seerr's URL from the active Jellyfin server (:5055 on LAN/VPN, :8443 on HTTPS),
  * loads the Seerr API key from the signed-in user's Jellyfin DisplayPreferences ("admitone" record,
  * cached in localStorage — never hardcoded in source), and provides:
  *   - Browse / Search / Recommendations / Request endpoints
- *   - Live 5 TB media drive usage via Jellyfin's /System/Info/Storage
+ *   - Live media drive usage via Jellyfin's /System/Info/Storage
  *   - Reusable Drive Storage Gauge widget (Seerr.buildStorageBar)
  *   - Reusable interactive Request / Preview overlay (Seerr.openModal) for Explore, Detail & Post-Watch */
 var Seerr = (function () {
@@ -67,41 +67,47 @@ var Seerr = (function () {
       });
   }
 
+  function jsonXhr(url, base, method, apiKey, body, label, parseMsg) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, url, true);
+      xhr.timeout = TIMEOUT;
+      xhr.setRequestHeader('X-Api-Key', apiKey);
+      xhr.setRequestHeader('Accept', 'application/json');
+      var payload = null;
+      if (body !== undefined) {
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        payload = JSON.stringify(body);
+      }
+      xhr.onload = function () {
+        var s = xhr.status;
+        if (s >= 200 && s < 300) {
+          if (!xhr.responseText) { resolve(null); return; }
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { reject({ kind: 'data', status: s, message: 'Unexpected ' + label + ' response.' }); }
+        } else {
+          var msg = label + ' error (' + s + ')';
+          if (parseMsg) {
+            try {
+              var j = JSON.parse(xhr.responseText);
+              if (j && j.message) msg = j.message;
+            } catch (e2) { /* keep default */ }
+          }
+          reject({ kind: 'http', status: s, message: msg });
+        }
+      };
+      xhr.onerror = function () { reject({ kind: 'network', status: 0, message: "Can't reach " + label + ' at ' + base }); };
+      xhr.ontimeout = function () { reject({ kind: 'timeout', status: 0, message: label + ' took too long to answer.' }); };
+      xhr.send(payload);
+    });
+  }
+
   function req(method, path, body) {
     return init().then(function () {
       var base = deriveUrl();
       if (!base) return Promise.reject({ kind: 'config', message: 'No server configured.' });
       if (!cfg.apiKey) return Promise.reject({ kind: 'config', message: 'Seerr key not configured.' });
-      return new Promise(function (resolve, reject) {
-        var xhr = new XMLHttpRequest();
-        xhr.open(method, base + '/api/v1' + path, true);
-        xhr.timeout = TIMEOUT;
-        xhr.setRequestHeader('X-Api-Key', cfg.apiKey);
-        xhr.setRequestHeader('Accept', 'application/json');
-        var payload = null;
-        if (body !== undefined) {
-          xhr.setRequestHeader('Content-Type', 'application/json');
-          payload = JSON.stringify(body);
-        }
-        xhr.onload = function () {
-          var s = xhr.status;
-          if (s >= 200 && s < 300) {
-            if (!xhr.responseText) { resolve(null); return; }
-            try { resolve(JSON.parse(xhr.responseText)); }
-            catch (e) { reject({ kind: 'data', status: s, message: 'Unexpected Seerr response.' }); }
-          } else {
-            var msg = 'Seerr error (' + s + ')';
-            try {
-              var j = JSON.parse(xhr.responseText);
-              if (j && j.message) msg = j.message;
-            } catch (e2) { /* keep default */ }
-            reject({ kind: 'http', status: s, message: msg });
-          }
-        };
-        xhr.onerror = function () { reject({ kind: 'network', status: 0, message: "Can't reach Seerr at " + base }); };
-        xhr.ontimeout = function () { reject({ kind: 'timeout', status: 0, message: 'Seerr took too long to answer.' }); };
-        xhr.send(payload);
-      });
+      return jsonXhr(base + '/api/v1' + path, base, method, cfg.apiKey, body, 'Seerr', true);
     });
   }
 
@@ -284,33 +290,9 @@ var Seerr = (function () {
   function radarrReq(method, path, body) {
     return init().then(function () {
       var base = deriveRadarrUrl();
-      if (!base) return Promise.reject({ kind: 'config', message: 'Radarr is only reachable on your home network or Tailscale.' });
+      if (!base) return Promise.reject({ kind: 'config', message: 'Radarr is only reachable on your home network or VPN.' });
       if (!cfg.radarrKey) return Promise.reject({ kind: 'config', message: 'Radarr key not configured.' });
-      return new Promise(function (resolve, reject) {
-        var xhr = new XMLHttpRequest();
-        xhr.open(method, base + '/api/v3' + path, true);
-        xhr.timeout = TIMEOUT;
-        xhr.setRequestHeader('X-Api-Key', cfg.radarrKey);
-        xhr.setRequestHeader('Accept', 'application/json');
-        var payload = null;
-        if (body !== undefined) {
-          xhr.setRequestHeader('Content-Type', 'application/json');
-          payload = JSON.stringify(body);
-        }
-        xhr.onload = function () {
-          var s = xhr.status;
-          if (s >= 200 && s < 300) {
-            if (!xhr.responseText) { resolve(null); return; }
-            try { resolve(JSON.parse(xhr.responseText)); }
-            catch (e) { reject({ kind: 'data', status: s, message: 'Unexpected Radarr response.' }); }
-          } else {
-            reject({ kind: 'http', status: s, message: 'Radarr error (' + s + ')' });
-          }
-        };
-        xhr.onerror = function () { reject({ kind: 'network', status: 0, message: "Can't reach Radarr at " + base }); };
-        xhr.ontimeout = function () { reject({ kind: 'timeout', status: 0, message: 'Radarr took too long to answer.' }); };
-        xhr.send(payload);
-      });
+      return jsonXhr(base + '/api/v3' + path, base, method, cfg.radarrKey, body, 'Radarr', false);
     });
   }
 
@@ -321,7 +303,7 @@ var Seerr = (function () {
   function upgradeTo4k(tmdbId) {
     return radarrInfo().then(function (ri) {
       var p4k = ri && ri.profile4kId;
-      if (!p4k) return Promise.reject({ kind: 'config', message: '4K Samsung Direct Play profile not found in Radarr.' });
+      if (!p4k) return Promise.reject({ kind: 'config', message: 'No 4K quality profile found in Radarr.' });
       return radarrReq('GET', '/movie?tmdbId=' + encodeURIComponent(tmdbId)).then(function (list) {
         var m = Array.isArray(list) && list.length ? list[0] : null;
         if (!m || !m.id) return Promise.reject({ kind: 'notfound', message: 'Movie not found in Radarr.' });
@@ -333,7 +315,7 @@ var Seerr = (function () {
         })();
         return saveP.then(function () {
           return radarrReq('POST', '/command', { name: 'MoviesSearch', movieIds: [m.id] }).then(function () {
-            return { title: m.title || '', already4k: already };
+            return { title: m.title || '', already4k: already, profileName: ri.profile4kName || '4K' };
           });
         });
       });
@@ -590,7 +572,8 @@ var Seerr = (function () {
 
     function onKey(e) {
       var code = e.keyCode;
-      if (code === 8 || code === 27) code = Keys.BACK;
+      if (code === Keys.EXIT) { close(); App.exit(); return; }
+      code = (typeof App !== 'undefined' && App.normaliseKey) ? App.normaliseKey(code) : (code === 8 || code === 27 || code === 461 ? Keys.BACK : code);
       e.preventDefault();
       e.stopPropagation();
       if (code === Keys.BACK) { close(); return; }

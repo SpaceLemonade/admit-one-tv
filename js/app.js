@@ -1,22 +1,35 @@
 /* ARCHITECTURE
- * Admit One for Samsung TVs (Tizen 4 web app, Chromium 56): plain scripts, no build step, loaded in
- * this order by index.html.
- *   js/api.js     Jellyfin API: request wrapper, auth header, image/stream URLs, session in localStorage
- *   js/theme.js   the palette as CSS custom properties; reads the server theme (read only)
- *   js/ui.js      key codes, formatting, buttons, text fields, and Row (recycled horizontal cards)
- *   js/platform.js platform detection and safe wrappers for Tizen, webOS, and browser
- *   js/app.js     this file: the screen stack, the one keydown router, spinner, toast, menus, exit
- *   js/signin.js  server address, Quick Connect and password sign-in
- *   js/home.js    top bar, hero banner, home rows
- *   js/detail.js  film page and series page
- *   js/player.js  AVPlay (HTML5 <video> off the TV), controls, subtitles, progress reporting
- *   css/app.css   all styling; colours come from the custom properties on <html>
+ * Admit One TV (Samsung Tizen 4+, LG webOS, browser — strict ES5 for Chromium 56): plain scripts,
+ * no build step, loaded in this order by index.html:
+ *   js/api.js           Jellyfin XHR client, auth headers, image/stream URLs, localStorage session
+ *   js/theme.js         14-theme palette generator (CSS custom properties) & DisplayPreferences sync
+ *   js/ui.js            key codes, formatters (runtime, clock, stream quality), buttons, fields, Row
+ *   js/platform.js      platform detection and safe wrappers for Tizen, webOS, and browser
+ *   js/app.js           screen stack, single global keydown router, spinner, toast, menus, exit
+ *   js/signin.js        server address, Quick Connect, public user list, and password sign-in
+ *   js/topbar.js        shared top bar (marquee, section pills, user/settings buttons, clock) & routes
+ *   js/seerr.js         Seerr / Radarr API client, media drive storage gauge, shared request modal
+ *   js/explore.js       Seerr discovery shelves, TMDB search, SeerrRow, and post-watch screen
+ *   js/home.js          hero spotlight carousel, cinema hub strip, and lazy-loaded home rows
+ *   js/detail.js        film and series detail pages (quality chip, cast, seasons, 4K upgrade)
+ *   js/player.js        AVPlay + HTML5 <video> engines, WebVTT/SRT subtitles, OSD, progress reporting
+ *   js/library.js       PosterGrid and Movies/Shows library browser with sort/filter/letter jump
+ *   js/collections.js   TMDB film series grouping, remote BoxSet name lookup, and local cache
+ *   js/search.js        debounced Jellyfin search across films, shows, episodes, and people
+ *   js/stubs.js         Collector's Ticket Stubs wall (6 paper stocks, stats badges) and UserMenu
+ *   js/settings.js      device settings panel, background artwork layer, and server theme picker
+ *   js/player-extras.js intro/recap/credits skip pill, next-episode card, chapters/episodes strips
+ *   js/evening.js       Double Feature pairing logic and resumable evening state in localStorage
+ *   js/channels.js      24/7 deterministic live genre channels (LiveGuide, ChannelSession, view)
+ *   js/roulette.js      Spin Roulette reel, mood filters, Double Feature reel, and mode switching
+ *   js/remote.js        persistent Jellyfin WebSocket remote-control receiver ("Play on...")
+ *   css/app.css         all styling for the 1920x1080 canvas; colours via CSS custom properties
  *
  * A screen is registered as App.screens.<name> = function (params) { return screenObject }.
- * The object has an `el`, and may have onKey(code, event) (return true when handled), onResume()
- * (it is on top again), onInputDone(input) (the TV keyboard closed) and destroy(). Each screen
- * owns its focus position and draws its own focus look; the router only hands it key codes.
- * Screens stay alive underneath while another is on top, so Back returns to the exact card.
+ * The object has an `el`, and may have onShow(), onKey(code, event) (return true when handled),
+ * onResume() (it is on top again), onInputDone(input, cancelled) (TV keyboard closed), and destroy().
+ * Each screen owns its focus state and renders its own focus look; screens stay alive underneath
+ * while another is pushed, so Back returns to the exact card.
  */
 var App = (function () {
   var screens = {};
@@ -244,6 +257,7 @@ var App = (function () {
     closeMenu: closeMenu,
     exitHint: exitHint,
     exit: exitApp,
+    normaliseKey: normalise,
     focusInput: focusInput,
     signOut: signOut,
     formatQuality: Fmt.quality,

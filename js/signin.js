@@ -17,7 +17,7 @@ App.screens.signin = function (params) {
 
   var me = { el: screen };
   var phase = '';
-  var items = [];        // focusable things: { el, act, field }
+  var items = [];        // focusable things: { el, act }
   var fi = 0;
   var horizontal = false;
   var serverName = '';
@@ -123,7 +123,6 @@ App.screens.signin = function (params) {
       add(UI.button({ text: 'Change server' }), 'server', row);
       horizontal = true;
     });
-    horizontal = true;
   }
 
   function startQuickConnect() {
@@ -192,7 +191,7 @@ App.screens.signin = function (params) {
           var av = el('div', 'av', (u.Name || '?').charAt(0).toUpperCase());
           if (u.PrimaryImageTag) {
             var im = el('img');
-            im.onerror = function () { av.removeChild(im); };
+            im.onerror = function () { if (im.parentNode === av) av.removeChild(im); };
             im.src = Api.state.server + '/Users/' + u.Id + '/Images/Primary?maxWidth=60&maxHeight=60&quality=85&tag=' + encodeURIComponent(u.PrimaryImageTag);
             av.appendChild(im);
           }
@@ -240,7 +239,7 @@ App.screens.signin = function (params) {
       b.style.position = 'absolute'; b.style.left = '96px'; b.style.top = (user ? 560 : 620) + 'px';
       add(b, 'signin');
       var back = UI.button({ text: 'Back' });
-      back.className += ' line';
+      back.classList.add('line');
       back.style.position = 'absolute'; back.style.left = '96px'; back.style.top = '900px';
       add(back, 'back');
       horizontal = false;

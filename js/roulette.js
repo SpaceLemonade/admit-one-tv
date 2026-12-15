@@ -1,7 +1,6 @@
-/* Roulette (docs/admit-one-rules.md in the Roku repo, "Roulette", "Double feature", "Channels"): a reel
- * of posters spins sideways like a slot machine and stops on one title. Three modes: Spin, Double
- * feature (js/evening.js) and Channels (js/channels.js). The mode and both filters are kept while the
- * app runs, not saved.
+/* Roulette: a reel of posters spins sideways like a slot machine and stops on one title. Three
+ * modes: Spin, Double feature (js/evening.js) and Channels (js/channels.js). The mode and filters
+ * are kept while the app runs (not saved to disk).
  *
  * States (st): idle | loading | preloading | spinning | landed | problem   (Spin)
  *              beat | paired | swapping                                    (Double feature)
@@ -14,7 +13,7 @@
 var Roul = (function () {
   var POOL = 30;
   var FIELDS = 'Overview,Genres,ProductionYear,OfficialRating,RunTimeTicks';
-  var genresP = null, genresList = null;
+  var genresP = null;
 
   function itemsOf(r) { return Array.isArray(r) ? r : (r && r.Items) || []; }
   function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
@@ -72,7 +71,7 @@ var Roul = (function () {
       return Api.get('/Genres', { query: { includeItemTypes: 'Movie,Series', sortBy: 'SortName', sortOrder: 'Ascending' } }).then(function (g) {
         return itemsOf(g).map(function (x) { return { id: x.Id, name: x.Name, collection: false }; });
       });
-    }).then(function (list) { genresList = list; return list; }, function (err) { genresP = null; throw err; });
+    }).then(function (list) { return list; }, function (err) { genresP = null; throw err; });
     return genresP;
   }
 
@@ -118,43 +117,6 @@ var Roul = (function () {
     });
   }
 
-  /* the landed title's first local trailer (the TV can't play YouTube links), as a stream a <video>
-   * plays: { url, playSessionId, transcoding } or null */
-  function trailer(id) {
-    return Api.get('/Items/' + id + '/LocalTrailers').then(function (list) {
-      var t = itemsOf(list)[0];
-      if (!t || !t.Id) return null;
-      var profile = {
-        Name: 'Admit One trailer box', MaxStreamingBitrate: 8000000, MaxStaticBitrate: 20000000,
-        DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4,m4v,mov,webm', VideoCodec: 'h264,vp8,vp9', AudioCodec: 'aac,mp3,opus,vorbis' }],
-        TranscodingProfiles: [{ Type: 'Video', Container: 'ts', Protocol: 'hls', Context: 'Streaming', VideoCodec: 'h264', AudioCodec: 'aac',
-          MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: true }],
-        CodecProfiles: [], SubtitleProfiles: []
-      };
-      return Api.post('/Items/' + t.Id + '/PlaybackInfo', { body: { UserId: Api.state.userId, DeviceProfile: profile, MaxStreamingBitrate: 8000000,
-        EnableDirectPlay: true, EnableDirectStream: true, EnableTranscoding: true, AutoOpenLiveStream: false } }).then(function (info) {
-        var src = info && info.MediaSources && info.MediaSources[0];
-        if (!src) return null;
-        var ps = info.PlaySessionId || '';
-        if (src.SupportsDirectPlay) {
-          return { url: Api.streamUrl('/Videos/' + t.Id + '/stream', { static: true, mediaSourceId: src.Id, PlaySessionId: ps, Tag: src.ETag }), playSessionId: ps, transcoding: false };
-        }
-        if (src.TranscodingUrl) {
-          var u = src.TranscodingUrl.replace(/([?&])api_key=[^&]*&?/i, '$1').replace(/[?&]$/, '');
-          if (!/[?&]ApiKey=/i.test(u)) u += (u.indexOf('?') < 0 ? '?' : '&') + 'ApiKey=' + encodeURIComponent(Api.state.token);
-          return { url: Api.state.server + u, playSessionId: ps, transcoding: true };
-        }
-        return null;
-      });
-    });
-  }
-
-  function stopEncoding(playSessionId) {
-    if (!playSessionId) return;
-    Api.del('/Videos/ActiveEncodings', { query: { deviceId: Api.lsGet('admitone.deviceId'), playSessionId: playSessionId }, noUser: true, noRedirect: true })
-      .catch(function () { /* the server ends it on its own later */ });
-  }
-
   /* the screensaver must not come on in the lobby or the intermission (a Tizen setting; nothing on desktop) */
   function screenSaver(allowed) {
     try {
@@ -178,9 +140,8 @@ var Roul = (function () {
 
   return {
     itemsOf: itemsOf, entry: entry, poster: poster, fits: fits, minutes: minutes, directorsOf: directorsOf, toBedtime: toBedtime,
-    maxFor: maxFor, genres: genres, genreQuery: genreQuery, pool: pool, trailer: trailer, stopEncoding: stopEncoding,
-    screenSaver: screenSaver, shuffle: shuffle, kept: kept,
-    knownGenres: function () { return genresList; }
+    maxFor: maxFor, genres: genres, genreQuery: genreQuery, pool: pool,
+    screenSaver: screenSaver, shuffle: shuffle, kept: kept
   };
 })();
 
@@ -237,8 +198,6 @@ App.screens.roulette = function (params) {
   var titleEl = el('div', 'r-title'), metaEl = el('div', 'r-meta'), ovEl = el('div', 'r-ov');
   var btnsEl = el('div', 'r-btns');
   var tbox = el('div', 'r-tbox');
-  var noTrailer = el('div', 'r-notr', 'NO TRAILER FOR THIS ONE');
-  tbox.appendChild(noTrailer);
   [titleEl, metaEl, ovEl, btnsEl, tbox].forEach(function (n) { result.appendChild(n); });
 
   var pair = el('div', 'r-pair');
@@ -280,7 +239,6 @@ App.screens.roulette = function (params) {
   var timers = {};
   var launching = false, restoring = false, dead = false;
   var lastStop = null, checking = null;
-  var trailerVid = null, trailerInfo = null;
   var lobbyVid = null;
   var interEnds = 0, interFocus = 0;
   var gIndex = 0, gChoices = [], gScroll = 0, gOpen = false;
@@ -467,7 +425,7 @@ App.screens.roulette = function (params) {
 
   /* ---- Spin ---- */
   function startSpin() {
-    stopTrailer();
+    clearHeroCard();
     carry = null;
     restoring = false;
     run++;
@@ -507,7 +465,7 @@ App.screens.roulette = function (params) {
     show(result, true);
     focusButtonsIfFree();
     paint();
-    loadTrailer();
+    loadHeroCard();
   }
 
   /* Back mid-spin: stop where it is and go back to the mode screen (nothing half-landed) */
@@ -519,7 +477,7 @@ App.screens.roulette = function (params) {
   }
 
   function showIdle() {
-    stopTrailer();
+    clearHeroCard();
     st = 'idle';
     clearReel();
     show(result, false); show(pair, false);
@@ -555,9 +513,8 @@ App.screens.roulette = function (params) {
     titleEl.classList.remove('has-logo');
   }
 
-  function loadTrailer() {
-    stopTrailer();
-    noTrailer.style.display = 'none';
+  function loadHeroCard() {
+    clearHeroCard();
     if (!winner) return;
     var my = run, id = winner.id, w = winner;
     Api.get('/Items/' + id, { query: { fields: 'Genres,OfficialRating,ProductionYear,RunTimeTicks' }, noRedirect: true }).then(function (full) {
@@ -601,24 +558,12 @@ App.screens.roulette = function (params) {
     });
   }
 
-  function stopTrailer() {
-    clearHeroCard();
-    var v = trailerVid, t = trailerInfo;
-    trailerVid = null; trailerInfo = null;
-    if (v) {
-      v.onerror = null;
-      try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* ignore */ }
-      if (v.parentNode) v.parentNode.removeChild(v);
-    }
-    if (t && t.transcoding) Roul.stopEncoding(t.playSessionId);
-  }
-
   /* ---- playing ---- */
-  function launch(params) {
+  function launch(launchParams) {
     launching = true;
     later('launch', function () { launching = false; }, 8000);
-    stopTrailer();
-    App.push('player', params);
+    clearHeroCard();
+    App.push('player', launchParams);
   }
 
   function play() {
@@ -841,7 +786,7 @@ App.screens.roulette = function (params) {
   /* the pair of a saved evening, landed on the reel, with Carry on. Keys wait until it has landed
    * (10 s at most), but Back stops it at once. */
   function restoreEvening() {
-    stopTrailer();
+    clearHeroCard();
     run++;
     stopTimer('spin'); stopTimer('preload'); stopTimer('beat');
     show(result, false);
@@ -1145,15 +1090,15 @@ App.screens.roulette = function (params) {
     // back from one of the evening's films
     if (stage === 'film1' || stage === 'film2') { backFromFilm(); paint(); return; }
     paint();
-    // back from the player: the trailer box plays again
-    if (st === 'landed') loadTrailer();
+    // back from the player: restore the landed hero card
+    if (st === 'landed') loadHeroCard();
   };
 
   me.destroy = function () {
     dead = true;
     run++;
     for (var k in timers) if (timers.hasOwnProperty(k)) stopTimer(k);
-    stopTrailer();
+    clearHeroCard();
     stopLobby();
     Roul.screenSaver(true);
     if (channels) channels.destroy();

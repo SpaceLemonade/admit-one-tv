@@ -155,7 +155,7 @@ App.screens.detail = function (params) {
 
   /* ---- drawing ---- */
   function paintAll() {
-    titleEl.textContent = item.Name.toUpperCase();
+    titleEl.textContent = (item.Name || '').toUpperCase();
     var meta = [];
     if (item.ProductionYear) meta.push(el('span', '', String(item.ProductionYear)));
     if (item.OfficialRating) meta.push(el('span', 'chip', item.OfficialRating));
@@ -312,8 +312,8 @@ App.screens.detail = function (params) {
           var pids = (item && item.ProviderIds) || {};
           var tmdbId = pids.Tmdb || pids.tmdb;
           if (!tmdbId) return;
-          App.wait(Seerr.upgradeTo4k(tmdbId)).then(function () {
-            App.toast('Switched "' + item.Name + '" to 4K Samsung Direct Play — searching Radarr!', 3800);
+          App.wait(Seerr.upgradeTo4k(tmdbId)).then(function (res) {
+            App.toast('Switched "' + item.Name + '" to ' + ((res && res.profileName) || '4K') + ' — searching Radarr!', 3800);
           }, function (err) {
             App.toast((err && err.message) || 'Could not start 4K upgrade.', 3600);
           });
@@ -375,7 +375,7 @@ App.screens.detail = function (params) {
   me.onResume = function () {
     if (!item) return;
     Api.get('/Items/' + item.Id, { query: { fields: FIELDS } }).then(function (it) {
-      if (dead) return;
+      if (dead || !it) return;
       item.UserData = it.UserData;
       buildButtons();
       paintFocus();

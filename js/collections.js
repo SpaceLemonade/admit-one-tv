@@ -318,7 +318,7 @@ App.screens.collections = function () {
       else if (code === Keys.RIGHT) barAt = Math.min(barBtns.length - 1, barAt + 1);
       else if (code === Keys.DOWN) { if (cols.length) zone = 'grid'; }
       else if (code === Keys.ENTER) {
-        if (barBtns[barAt].act === 'collections') { if (mode === 'films') { showCollections(cols[current].tmdbId); zone = 'grid'; } }
+        if (barBtns[barAt].act === 'collections') { if (mode === 'films' && cols[current]) { showCollections(cols[current].tmdbId); zone = 'grid'; } }
         else if (!TopBar.go(barBtns[barAt].act, 'collections')) App.toast('Coming soon', 1800);
       } else return false;
       paint();
@@ -335,7 +335,7 @@ App.screens.collections = function () {
       if (it.films) showFilms(grid.index); else openTitle(it);
       return true;
     } else if (code === Keys.BACK) {
-      if (mode === 'films') { showCollections(cols[current].tmdbId); return true; }
+      if (mode === 'films') { showCollections(cols[current] ? cols[current].tmdbId : undefined); return true; }
       return false;
     } else return false;
     paint();

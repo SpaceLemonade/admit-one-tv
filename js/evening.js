@@ -1,5 +1,5 @@
-/* Double feature: the pairing rule (docs/admit-one-rules.md, "Double feature") and the evening kept on
- * this TV so it can be carried on. Used by js/roulette.js; the data helpers (pool, entry) are Roul's.
+/* Double feature: the pairing engine (Pairing) and resumable evening state (Evening) kept on this
+ * device. Used by js/roulette.js; pool and entry helpers come from Roul.
  *
  * The saved evening (localStorage 'admitone.evening', one at a time, for one server and user):
  *   { server, userId, savedAt (ms), stage: film1 | lobby | intermission | film2, position (seconds,
@@ -58,7 +58,7 @@ var Evening = (function () {
     }));
   }
 
-  /* where the evening stopped, in the words all three apps use */
+  /* human-readable summary of where the evening stopped */
   function stoppedLine(ev) {
     if (ev.stage === 'lobby' || ev.stage === 'intermission') return 'Stopped at the intermission';
     var film = ev.stage === 'film2' ? ev.second : ev.first;
@@ -78,7 +78,7 @@ var Evening = (function () {
   return { load: load, save: save, forget: forget, stoppedLine: stoppedLine };
 })();
 
-/* Finding the pair (rules: "Picking the first film", "Finding the second film", "The pairing rule") */
+/* Finding the pair: pick a first film, then match a second by director or shared genre */
 var Pairing = (function () {
   var INTERMISSION = 10;
   var ROOM_FOR_SECOND = 80;
@@ -161,7 +161,7 @@ var Pairing = (function () {
         asks.push(Api.items(byThem));
       }
       if (first.genres.length) {
-        // no People here: with it this request took ten seconds on the Pi
+        // omit People here to keep the random genre query fast on low-power servers
         var alike = { genres: first.genres.join('|'), sortBy: 'Random', fields: 'Genres,ProductionYear,RunTimeTicks,Overview,OfficialRating' };
         for (k in common) alike[k] = common[k];
         asks.push(Api.items(alike));

@@ -160,7 +160,7 @@ function libraryInfo(item) {
 
 /* the title page for any item */
 function openTitle(item) {
-  App.push('detail', { id: item.Id, type: item.Type === 'Episode' ? 'Episode' : item.Type });
+  App.push('detail', { id: item.Id, type: item.Type });
 }
 
 /* play a film (resuming), or a series from where the person is up to */
@@ -225,7 +225,7 @@ App.screens.library = function (params) {
   var lib = null, items = [], letters = [];
   var total = 0, unfilteredTotal = -1;
   var gen = 0, loading = false, loadedAll = false, failed = false, retryAfter = 0, hasPage = false;
-  var dead = false, msgTimer = null, flashTimer = null, resumeTimer = null;
+  var dead = false, msgTimer = null, flashTimer = null;
   var curBar = 0;
   barBtns.forEach(function (b, i) { if (b.act === curAct) curBar = i; });
   barAt = curBar;

@@ -1,7 +1,7 @@
-/* Home: top bar, hero banner, then rows. Focus is one of three zones: the bar, the hero buttons, or a
- * card in a row. The page slides up with one transform so the focused row sits on a fixed line; the
- * hero scrolls away with it and returns when the focus climbs back to the first row. Rows far from
- * the viewport hold no cards (Row.setActive), and genre rows are fetched only when focus gets near. */
+/* Home: shared top bar (js/topbar.js), spotlight hero carousel, Cinema Hub strip, and media rows.
+ * Focus sits in one of four zones: the bar, the hero buttons, the cinema strip, or a card in a row.
+ * The page slides up with one transform so the focused row sits on a fixed line; rows far from the
+ * viewport release their card DOM nodes (Row.setActive), and genre rows fetch on demand. */
 App.screens.home = function () {
   var ROW_START = 700;     // top of the first row (hero + cinema strip fill the space above)
   var ROW_GAP = 40;
@@ -284,7 +284,7 @@ App.screens.home = function () {
   }
 
   function applyHeroCopy(item, logoUrl, hasLogo) {
-    hero.title.textContent = item.Name.toUpperCase();
+    hero.title.textContent = (item.Name || '').toUpperCase();
     if (hasLogo && logoUrl) {
       hero.logo.src = logoUrl;
       hero.logoWrap.classList.add('on');
@@ -471,8 +471,7 @@ App.screens.home = function () {
   }
 
   function openItem(item) {
-    var type = item.Type === 'Episode' ? 'Episode' : item.Type;
-    App.push('detail', { id: item.Id, type: type });
+    App.push('detail', { id: item.Id, type: item.Type });
   }
 
   function userMenu() { UserMenu.open(); }

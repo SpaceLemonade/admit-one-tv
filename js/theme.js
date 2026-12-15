@@ -147,9 +147,10 @@ var Theme = (function () {
     loadFromServer: function () {
       return Api.get('/DisplayPreferences/admitone', { query: { client: 'admitone' }, noRedirect: true }).then(function (json) {
         var p = ember();
+        var id = 'ember';
         var prefs = json && json.CustomPrefs;
         if (prefs) {
-          var id = String(pref(prefs, 'theme') || 'ember').toLowerCase();
+          id = String(pref(prefs, 'theme') || 'ember').toLowerCase();
           if (id === 'custom') {
             var m = pref(prefs, 'themeMain'), a = pref(prefs, 'themeAccent');
             if (isHex(m) && isHex(a)) p = paletteFrom(m, a);
