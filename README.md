@@ -1,35 +1,38 @@
-# Admit One TV
+# 🎟️ Admit One TV
 
-A theatre-inspired Jellyfin client built with zero dependencies for a 1920×1080 TV canvas — running natively on **Samsung Tizen**, **LG webOS**, and **modern browsers**.
+**Your living room's private movie theater — built for your Jellyfin library.**
 
-No build step, no bundler, strict ES5 JavaScript (`var` / `function`) for maximum compatibility down to Samsung Tizen 4.0 (Chromium 56).
+**Admit One TV** turns your big screen into a sleek, remote-first cinema: spin **Roulette** by mood when you can't pick a movie, channel-surf simulated **24/7 Live Genre Channels** mid-broadcast, kick off a **Double Feature** with an optional lobby intermission, browse & **1-click request 1080p or 4K titles** via Seerr/Jellyseerr with a live media drive gauge, and collect vintage **Ticket Stubs** for every film you watch.
+
+Zero build step, zero frameworks, pure ultra-snappy ES5 JavaScript running natively on **Samsung Tizen TVs**, **LG webOS TVs**, and **modern browsers** — paired seamlessly with [**Admit One Desktop**](https://github.com/SpaceLemonade/admit-one-desktop).
+
+> **100% free & open source (GPL-3.0).** Connects directly to your own [Jellyfin](https://jellyfin.org) server — no cloud accounts, no tracking, no subscriptions.
 
 ---
 
 ## Supported Platforms
 
-Admit One detects the host environment automatically via [`js/platform.js`](js/platform.js) (`App.platform`):
+Admit One detects your TV or browser automatically via [`js/platform.js`](js/platform.js) (`App.platform`):
 
 | Platform | Detection | Video Playback | Remote & Exit |
 | --- | --- | --- | --- |
-| **Samsung Smart TV (Tizen 4.0+)** | `window.tizen` / Tizen UA | Native `webapis.avplay` (MKV, HEVC, AC3 direct play + HLS fallback) | `tizen.tvinputdevice.registerKeyBatch`, native `Back` (`10009`), Tizen app exit |
+| **Samsung Smart TV (Tizen 4.0+)** | `window.tizen` / Tizen UA | Native `webapis.avplay` (MKV, HEVC, 4K HDR, AC3 direct play + HLS fallback) | `tizen.tvinputdevice.registerKeyBatch`, native `Back` (`10009`), Tizen app exit |
 | **LG Smart TV (webOS)** | `window.webOS` / `PalmSystem` / `Web0S` UA | HTML5 `<video>` with Jellyfin HLS transcoding fallback | webOS `Back` (`461`) & media keys, `window.close()` exit |
 | **Desktop & TV Browsers** | Fallback (`browser`) | HTML5 `<video>` with Jellyfin HLS transcoding fallback | Arrow keys, `Enter`, `Space` (play/pause), `Esc`/`Backspace` (back), auto-scaled 1080p canvas |
 
 ---
 
-## Features
+## ✨ Features
 
-- **Home Spotlight & Cinema Hub**: Random library hero carousel with ClearLogos and cross-fading backdrops, Continue Watching, Next Up, My List, genre shelves, and remaining-time badges.
-- **Spin Roulette**: Interactive poster reel with Mood Presets (*Quick watch*, *Unwatched*, *80s*, *90s*, *Top rated*, *Date night*, *Late-night*), Genre, and Length filters.
-- **Double Feature**: Pairs two complementary films with an optional theatre bumper, lobby clip intermission, and carry-on resume support.
-- **24/7 Genre Channels**: Deterministic wall-clock simulated broadcast guide per genre with live elapsed progress, *Up Next* preview, and channel queue controls (`Previous` / `Skip`).
-- **Ticket Stubs**: Collector-style ticket stubs for watched films, plus quick account switching (*Change user*, *Change server*, *Sign out*).
-- **Explore (Seerr / Jellyseerr)**: Browse trending, upcoming, and genre shelves; search TMDB; view a live media drive storage gauge; submit 1-click 1080p or 4K requests; and browse post-watch recommendations.
-- **Library & Search**: Movies, Shows, Collections, and unified Search across films, episodes, series, and cast/crew.
-- **TV Player**: Hardware-accelerated transforms, WebVTT/SRT subtitle rendering with size and background-box settings, multi-audio track switching, Intro/Credits skip pills, Next Episode countdown card, Chapters & Episodes strips, on-screen transport bar, and optional theatre bumpers from your Jellyfin `Intros` library.
-- **Remote Control ("Play on...")**: Persistent Jellyfin WebSocket listener so other Jellyfin clients can cast titles and playback controls directly to the TV.
-- **14 Theatre Themes & Backgrounds**: Synced across devices via Jellyfin `DisplayPreferences` (*Ember*, *Velvet*, *Drive-In*, *Matinee*, *Noir*, *Arcade*, *Forest*, *Rental Night*, *Cyberpunk*, *Midnight Gold*, *VHS Sunset*, *Sci-Fi Ice*, *Crimson Cinema*, *Emerald Lounge*).
+- **🎬 Cinema Home & Spotlight Carousel**: rotating ClearLogo hero banner, flat dark-glass **Cinema Hub Tiles**, Continue Watching, Next Up, My List, and smooth genre shelves.
+- **🟢 Live Stream Quality Badge**: frosted-glass quality chips on detail pages (`4K HDR10 · HEVC`) and the player OSD (`4K HDR10 · HEVC · Direct Play` with a green dot, or amber for `Transcode`).
+- **🎰 Spin Roulette & Mood Presets**: filter by Genre, Length, or one-click Moods (*Quick watch*, *Unwatched*, *80s*, *90s*, *Top rated*, *Date night*, *Late-night*) and spin the poster reel.
+- **🍿 Double Feature**: pairs two complementary films with optional theater bumpers from your `Intros` library, a classic lobby intermission, and carry-on resume.
+- **📺 24/7 Live Genre Channels**: deterministic wall-clock broadcast guide per genre with live elapsed progress, *Up Next* preview, and instant mid-movie tune-in — zero Pi/server CPU overhead.
+- **🔍 Explore (Seerr / Jellyseerr) & Drive Gauge**: browse 11 curated shelves, search TMDB, watch your live media drive free space, submit 1-click **1080p** or **4K** requests (or upgrade existing movies to 4K), and discover post-watch recommendations.
+- **🎫 Collector's Ticket Stubs**: vintage ticket stubs for every watched movie, plus quick user/server switching.
+- **🎨 14 Cinema Themes**: *Ember*, *Velvet*, *Drive-In*, *Matinee*, *Noir*, *Arcade*, *Forest*, *Rental Night*, *Cyberpunk*, *Midnight Gold*, *VHS Sunset*, *Sci-Fi Ice*, *Crimson Cinema*, and *Emerald Lounge* — synced with your Jellyfin account.
+- **📡 Remote Control ("Play on...")**: persistent Jellyfin WebSocket listener so you can cast straight from your phone or laptop.
 
 ---
 
