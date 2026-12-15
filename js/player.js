@@ -133,7 +133,7 @@ function makeHtmlEngine(host) {
     },
     time: function () { return v.currentTime * 1000; },
     duration: function () { return isFinite(v.duration) ? v.duration * 1000 : 0; },
-    play: function () { v.play(); },
+    play: function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); },
     pause: function () { v.pause(); },
     seek: function (ms, done) { v.onseeked = function () { v.onseeked = null; done(); }; v.currentTime = ms / 1000; },
     audioCount: function () { return 0; },
@@ -577,7 +577,10 @@ App.screens.player = function (params) {
     tickTimer = null;
     if (engine) { try { engine.stop(); } catch (e) { /* ignore */ } engine = null; }
     var host = screen;
-    engine = (typeof webapis !== 'undefined' && webapis.avplay) ? makeAvEngine() : makeHtmlEngine(host);
+    var useAv = (typeof App !== 'undefined' && App.platform && App.platform.supportsAVPlay)
+      ? App.platform.supportsAVPlay()
+      : (typeof webapis !== 'undefined' && !!webapis.avplay);
+    engine = useAv ? makeAvEngine() : makeHtmlEngine(host);
   }
 
   function startTick() {

@@ -4,6 +4,7 @@
  *   js/api.js     Jellyfin API: request wrapper, auth header, image/stream URLs, session in localStorage
  *   js/theme.js   the palette as CSS custom properties; reads the server theme (read only)
  *   js/ui.js      key codes, formatting, buttons, text fields, and Row (recycled horizontal cards)
+ *   js/platform.js platform detection and safe wrappers for Tizen, webOS, and browser
  *   js/app.js     this file: the screen stack, the one keydown router, spinner, toast, menus, exit
  *   js/signin.js  server address, Quick Connect and password sign-in
  *   js/home.js    top bar, hero banner, home rows
@@ -27,6 +28,7 @@ var App = (function () {
   var root, screensEl, overlaysEl, spinnerEl, toastEl;
 
   function exitApp() {
+    if (typeof Platform !== 'undefined' && Platform.exit) { Platform.exit(); return; }
     try { tizen.application.getCurrentApplication().exit(); } catch (e) { try { window.close(); } catch (e2) { /* desktop */ } }
   }
 
@@ -149,7 +151,7 @@ var App = (function () {
   /* ---- the keyboard: one listener for the whole app ---- */
 
   function normalise(code) {
-    if (code === 8 || code === 27) return Keys.BACK;   // desktop browser: Backspace and Escape
+    if (code === 8 || code === 27 || code === 461) return Keys.BACK;   // desktop browser & LG webOS Back
     if (code === 32) return Keys.PLAYPAUSE;
     return code;
   }
@@ -159,11 +161,11 @@ var App = (function () {
     var active = document.activeElement;
     if (active && active.tagName === 'INPUT') {
       // the TV keyboard is open: let it work, and take the focus back when it closes
-      if (code === Keys.IME_DONE || code === Keys.IME_CANCEL || code === Keys.ENTER || code === Keys.BACK || code === 27) {
+      if (code === Keys.IME_DONE || code === Keys.IME_CANCEL || code === Keys.ENTER || code === Keys.BACK || code === 27 || code === 461) {
         e.preventDefault();
         active.blur();
         var t = top();
-        if (t && t.screen.onInputDone) t.screen.onInputDone(active, code === Keys.IME_CANCEL || code === Keys.BACK || code === 27);
+        if (t && t.screen.onInputDone) t.screen.onInputDone(active, code === Keys.IME_CANCEL || code === Keys.BACK || code === 27 || code === 461);
       }
       return;
     }
@@ -186,6 +188,7 @@ var App = (function () {
   }
 
   function registerKeys() {
+    if (typeof Platform !== 'undefined' && Platform.registerKeys) { Platform.registerKeys(); return; }
     if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
     ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaFastForward', 'MediaRewind'].forEach(function (k) {
       try { tizen.tvinputdevice.registerKey(k); } catch (e) { /* this key is not on the remote */ }
@@ -228,6 +231,7 @@ var App = (function () {
 
   return {
     screens: screens,
+    platform: typeof Platform !== 'undefined' ? Platform : null,
     start: start,
     push: push,
     pop: pop,
