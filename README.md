@@ -40,8 +40,8 @@ Admit One detects the host environment automatically via [`js/platform.js`](js/p
 Serve the repository over any static HTTP server and open it in a browser:
 
 ```bash
-git clone https://github.com/SpaceLemonade/admit-one-samsung.git
-cd admit-one-samsung
+git clone https://github.com/SpaceLemonade/admit-one-tv.git
+cd admit-one-tv
 python3 -m http.server 8080
 ```
 
