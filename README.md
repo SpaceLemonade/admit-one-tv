@@ -22,16 +22,6 @@ Zero build step, zero frameworks, pure ultra-snappy ES5 JavaScript running nativ
 | **Collector's Ticket Stubs Wall** | **Cinema Home & Continue Watching** |
 | ![Collector's Ticket Stubs Wall with stats badges](docs/screenshots/emerald-stubs.jpg) | ![Admit One TV Home screen](docs/screenshots/emerald-home.jpg) |
 
-### 🎨 Theme Showcase
-
-Switch between **14 built-in cinema themes**, synced automatically with your Jellyfin account:
-
-| **Emerald Lounge** | **Ember** |
-| :---: | :---: |
-| ![Emerald Lounge theme](docs/screenshots/theme-emerald.jpg) | ![Ember theme](docs/screenshots/theme-ember.jpg) |
-| **Sci-Fi Ice** | **Noir** |
-| ![Sci-Fi Ice theme](docs/screenshots/theme-scifi.jpg) | ![Noir theme](docs/screenshots/theme-noir.jpg) |
-
 ---
 
 ## Supported Platforms
