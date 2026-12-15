@@ -29,7 +29,7 @@ App.screens.home = function () {
   var cineBtns = [];        // Tonight's Show cinema strip cards
   var focus = { zone: 'row', bar: 0, hero: 0, cine: 0, rec: null };
   var scrollY = 0;
-  var clockTimer = null, heroTimer = null, previewTimer = null, previewActive = false;
+  var clockTimer = null, heroTimer = null;
   var pumping = 0, queue = [];
   var dead = false, ready = false;
   var barBtns = [];
@@ -314,7 +314,6 @@ App.screens.home = function () {
   function showHero(item, animate) {
     var first = !hero.item;
     hero.item = item;
-    previewActive = false;
     var myGen = ++hero.gen;
     clearTimeout(hero.swapTimer);
     setHeroBackdrop(Api.img(item, 'backdrop', 1400, 788));
@@ -356,28 +355,10 @@ App.screens.home = function () {
   function startCarousel() {
     clearInterval(heroTimer);
     heroTimer = setInterval(function () {
-      if (dead || !hero || hero.pool.length < 2 || scrollY > 0 || previewActive || App.hasOverlay() || screen.classList.contains('hid')) return;
+      if (dead || !hero || hero.pool.length < 2 || scrollY > 0 || App.hasOverlay() || screen.classList.contains('hid')) return;
       if (focus.zone === 'hero' && focus.hero === 2) return;
       stepHero(1);
     }, 10000);
-  }
-
-  function schedulePreview(it) {
-    clearTimeout(previewTimer);
-    if (!it || !hero || !hero.item) return;
-    previewTimer = setTimeout(function () {
-      if (dead || focus.zone !== 'row' || focus.rec !== vis()[0]) return;
-      var bd = Api.img(it, 'backdrop', 1400, 788);
-      if (bd) { previewActive = true; setHeroBackdrop(bd); }
-    }, 320);
-  }
-
-  function clearPreview() {
-    clearTimeout(previewTimer);
-    if (previewActive && hero && hero.item) {
-      previewActive = false;
-      setHeroBackdrop(Api.img(hero.item, 'backdrop', 1400, 788));
-    }
   }
 
   /* ---- Tonight's Show: front-and-center cinema feature strip ---- */
@@ -469,8 +450,6 @@ App.screens.home = function () {
     }
     cineBtns.forEach(function (c, i) { c.el.classList.toggle('f', focus.zone === 'cine' && i === focus.cine); });
     recs.forEach(function (r) { r.row.setFocus(focus.zone === 'row' && focus.rec === r); });
-    if (focus.zone === 'row' && focus.rec === vis()[0]) schedulePreview(focus.rec.row.selected());
-    else clearPreview();
     scrollNow();
     ensureLoaded();
   }
@@ -541,8 +520,8 @@ App.screens.home = function () {
     rec = focus.rec;
     if (!rec) { focus.zone = 'bar'; paintFocus(); return true; }
     v = vis(); i = v.indexOf(rec);
-    if (code === Keys.LEFT) { rec.row.move(-1); if (i === 0) schedulePreview(rec.row.selected()); }
-    else if (code === Keys.RIGHT) { rec.row.move(1); if (i === 0) schedulePreview(rec.row.selected()); }
+    if (code === Keys.LEFT) rec.row.move(-1);
+    else if (code === Keys.RIGHT) rec.row.move(1);
     else if (code === Keys.DOWN) { if (i < v.length - 1) { focus.rec = v[i + 1]; paintFocus(); } }
     else if (code === Keys.UP) {
       if (i > 0) focus.rec = v[i - 1];
@@ -582,7 +561,6 @@ App.screens.home = function () {
     dead = true;
     clearInterval(clockTimer);
     clearInterval(heroTimer);
-    clearTimeout(previewTimer);
     if (hero) clearTimeout(hero.swapTimer);
     recs.forEach(function (r) { r.row.destroy(); });
   };
