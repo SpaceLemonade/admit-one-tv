@@ -62,6 +62,20 @@ Admit One detects your TV or browser automatically via [`js/platform.js`](js/pla
 
 ## Quick Start
 
+### 🤖 Option 1: Set Up with an AI Coding Agent (Easiest)
+
+Using an AI coding agent (**Google Antigravity**, **Claude Code**, **Codex**, **OpenCode**, or **Cursor**)? Paste this prompt and let your agent handle the entire install and TV setup for you:
+
+```text
+Clone https://github.com/SpaceLemonade/admit-one-tv.git and set up Admit One TV for me.
+Ask me whether I'm installing on a Samsung Tizen TV, LG webOS TV, or desktop/TV browser,
+walk me through enabling Developer Mode on my TV if needed, install and launch the app
+(using TizenBrew/Docker, Tizen CLI, webOS CLI, or a local HTTP server), and help me link
+my Jellyfin server and optional Seerr/Jellyseerr instance.
+```
+
+---
+
 ### 📺 Step-by-Step: Installing on Samsung Smart TV (Tizen)
 
 Because Samsung's TV App Store doesn't host indie Jellyfin clients, you'll briefly turn on **Developer Mode** on your TV. It takes about 2 minutes:
