@@ -2,6 +2,8 @@
 
 **Your living room's private movie theater — built for your Jellyfin library.**
 
+![Admit One TV — Cinema Home in Emerald Lounge](docs/screenshots/home.jpg)
+
 **Admit One TV** turns your big screen into a sleek, remote-first cinema: spin **Roulette** by mood when you can't pick a movie, channel-surf simulated **24/7 Live Genre Channels** mid-broadcast, kick off a **Double Feature** with an optional lobby intermission, browse & **1-click request 1080p or 4K titles** via Seerr/Jellyseerr with a live media drive gauge, and collect vintage **Ticket Stubs** for every film you watch.
 
 Zero build step, zero frameworks, pure ultra-snappy ES5 JavaScript running natively on **Samsung Tizen TVs**, **LG webOS TVs**, and **modern browsers** — paired seamlessly with [**Admit One Desktop**](https://github.com/SpaceLemonade/admit-one-desktop).
@@ -10,15 +12,15 @@ Zero build step, zero frameworks, pure ultra-snappy ES5 JavaScript running nativ
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshots *(Emerald Lounge)*
 
-| **Cinema Home & Continue Watching** *(Emerald Lounge)* | **Explore & 5 TB Drive Gauge** *(Sci-Fi Ice)* |
+| **Explore & 5 TB Drive Gauge** | **Spin Roulette & Mood Presets** |
 | :---: | :---: |
-| ![Admit One Home screen](docs/screenshots/home.jpg) | ![Explore with Seerr discovery and live media drive gauge](docs/screenshots/explore.jpg) |
-| **Spin Roulette & Mood Presets** *(Ember)* | **24/7 Live Genre Channels** *(Noir)* |
-| ![Spin Roulette with Mood Presets and ClearLogo hero card](docs/screenshots/roulette.jpg) | ![24/7 Live Genre Channels guide](docs/screenshots/channels.jpg) |
-| **4K HDR10 Detail & Stream Quality Badge** *(Sci-Fi Ice)* | **Collector's Ticket Stubs Wall** *(Ember)* |
-| ![Movie detail page with 4K HDR10 HEVC stream quality badge](docs/screenshots/detail.jpg) | ![Collector's Ticket Stubs Wall with stats badges](docs/screenshots/stubs.jpg) |
+| ![Explore with Seerr discovery and live media drive gauge](docs/screenshots/explore.jpg) | ![Spin Roulette with Mood Presets and ClearLogo hero card](docs/screenshots/roulette.jpg) |
+| **24/7 Live Genre Channels** | **4K HDR10 Detail & Stream Quality Badge** |
+| ![24/7 Live Genre Channels guide](docs/screenshots/channels.jpg) | ![Movie detail page with 4K HDR10 HEVC stream quality badge](docs/screenshots/detail.jpg) |
+| **Collector's Ticket Stubs Wall** | **Cinema Home & Continue Watching** |
+| ![Collector's Ticket Stubs Wall with stats badges](docs/screenshots/stubs.jpg) | ![Admit One TV Home screen](docs/screenshots/home.jpg) |
 
 ### 🎨 Theme Showcase
 
