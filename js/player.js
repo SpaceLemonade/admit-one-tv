@@ -294,7 +294,6 @@ App.screens.player = function (params) {
   var tickTimer = null, lastReport = 0;
   var nextItem = null, nextTimer = null, nextLeft = 0, nextFocus = 0;
   var gen = 0;
-  var subTouched = false;
   var inBumper = false, mainItem = null,   // the bumper plays while mainItem (the title) waits
       step = null, noted = false, chanBtn = 1, advancing = false;
 
@@ -458,9 +457,9 @@ App.screens.player = function (params) {
     pickerMenu('Audio', items, function (it) { return it.on; });
   }
   function subMenu() {
-    var items = [{ label: 'Off', on: subIndex < 0, run: function () { subTouched = true; chooseSub(-1); } }];
+    var items = [{ label: 'Off', on: subIndex < 0, run: function () { chooseSub(-1); } }];
     subStreams.forEach(function (s, i) {
-      items.push({ label: streamName(s, i), on: s.Index === subIndex, run: function () { subTouched = true; App.wait(chooseSub(s.Index)); } });
+      items.push({ label: streamName(s, i), on: s.Index === subIndex, run: function () { App.wait(chooseSub(s.Index)); } });
     });
     pickerMenu('Subtitles', items, function (it) { return it.on; });
   }
@@ -561,10 +560,7 @@ App.screens.player = function (params) {
         positionMs = startMs;
         paused = false;
         if (!started) { started = true; report('start'); } else { report('progress'); }
-        if (subIndex < 0 && !subTouched && source.DefaultSubtitleStreamIndex >= 0) {
-          var d = source.DefaultSubtitleStreamIndex;
-          if (subStreams.some(function (s) { return s.Index === d; })) chooseSub(d);
-        }
+        // Subtitles stay off by default on start until explicitly chosen in the Subtitles menu
         showControls();
         startTick();
       });
@@ -790,7 +786,7 @@ App.screens.player = function (params) {
   /* ---- a title's run: the bumper, the stop note, Roulette's queue ---- */
   function freshRun() {
     src = null; updateQuality(); started = false; ended = false; stoppedSent = false; forcedTranscode = false;
-    subIndex = -1; subTouched = false; cues = []; cueAt = -3; positionMs = 0; durationMs = 0; paused = false;
+    subIndex = -1; cues = []; cueAt = -3; positionMs = 0; durationMs = 0; paused = false;
     pendingSeek = null; msg.classList.remove('on');
   }
 
